@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { editingEnabled } from "../src/chanda/ledger.js";
 import { parseServiceAccount, getGoogleAccessToken } from "./send-update.js";
 
@@ -126,10 +127,34 @@ async function commit(db, names, version) {
   return { names, version: body.updateTime, updatedAt: body.updateTime };
 }
 
+// Owner-approved initial data migration. The digest binds a private random
+// nonce AND the complete ordered batch. No arbitrary write or existing
+// document can be authorized here. Remove immediately after initialization.
+async function initializeEvent(req, res) {
+  if (process.env.VERCEL_ENV !== "production" || req.headers.host !== "saikumarmediboina.com" ||
+      Date.now() >= Date.parse("2026-12-27T19:20:59.128Z")) fail(403, "migration_closed");
+  const { action, nonce, entries } = req.body;
+  if (typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(nonce) ||
+      !Array.isArray(entries) || entries.length !== 21 || Object.keys(req.body).length !== 3) {
+    fail(403, "invalid_batch");
+  }
+  const digest = createHash("sha256").update(JSON.stringify({ action, nonce, entries })).digest();
+  const approved = Buffer.from("9625b3c0775c2b6900471f16f73daa2f235c3f344b525c169ccaf01f6edc4aeb", "hex");
+  if (!timingSafeEqual(digest, approved)) fail(403, "invalid_batch");
+  const names = change([], { action: "import", entries });
+  // "new" enforces the atomic currentDocument.exists=false precondition.
+  await commit(await database(), names, "new");
+  return res.status(201).json({ created: names.length });
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   try {
+    if (req.method === "POST" && req.body?.action === "initialize-dec31") {
+      if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] || "")) fail(415, "json_only");
+      return await initializeEvent(req, res);
+    }
     if (!editingEnabled && req.method !== "GET") {
       res.setHeader("Allow", "GET");
       fail(405, "read_only");
