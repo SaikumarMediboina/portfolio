@@ -67,6 +67,14 @@
   ],
   "rewrites": [
     {
+      "source": "/chanda",
+      "destination": "/chanda.html"
+    },
+    {
+      "source": "/chanda/admin",
+      "destination": "/chanda.html"
+    },
+    {
       "source": "/projects",
       "destination": "/index.html"
     },

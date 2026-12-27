@@ -1,0 +1,101 @@
+// Run with node --test scripts/check-chanda.mjs. All upstream calls are simulated.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { generateKeyPairSync } from "node:crypto";
+import handler from "../api/chanda.js";
+import { readBackup, money, matches } from "../src/chanda/ledger.js";
+
+const owner = "owner@example.invalid";
+const project = "local-only-test";
+const account = { localId:"user", email:owner, emailVerified:true, providerUserInfo:[{providerId:"google.com",email:owner}] };
+const claims = {
+  iss:"https://securetoken.google.com/" + project, aud:project, email:owner, email_verified:true,
+  sub:account.localId, firebase:{sign_in_provider:"google.com"}, exp:Math.floor(Date.now()/1000)+900,
+};
+const mockHeader = (patch = {}) => "Bearer test." + Buffer.from(JSON.stringify({...claims,...patch})).toString("base64url") + ".test";
+
+async function call(method, body, authorization, contentType = "application/json") {
+  const response = {
+    setHeader(){}, status(code){this.statusCode=code;return this;}, json(value){this.value=value;},
+  };
+  await handler({method, body, headers:{authorization,"content-type":contentType}},response);
+  return {status:response.statusCode,...response.value};
+}
+test("backup reads only names and calculates amounts", () => {
+  const html = '<script type="application/json" id="data">[["ఎ. పరీక్ష","Other text"]]</script>';
+  assert.deepEqual(readBackup(html),["ఎ. పరీక్ష"]);
+  assert.equal(money(21),"₹10,500");
+  assert.deepEqual(matches(["ఎ. పరీక్ష","బి. ఉదాహరణ"],"2"),[{index:1,name:"బి. ఉదాహరణ"}]);
+  assert.equal(matches(["ఎ. పరీక్ష","బి. ఉదాహరణ"],"పరీక్ష").length,1);
+  assert.throws(()=>readBackup("<html>not a backup</html>"));
+  assert.throws(()=>readBackup(html.replace("ఎ. పరీక్ష","A@bank")));
+});
+
+test("public reads, Google owner writes, concurrent edits and one-time import", async t=>{
+  const privateKey = generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({type:"pkcs8",format:"pem"});
+  process.env.VITE_FIREBASE_PROJECT_ID=project;
+  process.env.VITE_FIREBASE_API_KEY="test";
+  process.env.FIREBASE_SERVICE_ACCOUNT_BASE64=Buffer.from(JSON.stringify({
+    project_id:project,client_email:"noreply@example.invalid",private_key:privateKey,
+  })).toString("base64");
+  let stored, patchCount=0, conflict=false, firebaseUser=account, invalid=false;
+  const result = (status,body)=>({ok:status===200,status,json:async()=>body});
+  t.mock.method(globalThis,"fetch",async(url,options)=>{
+    if(url.startsWith("https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=")){
+      assert.ok(JSON.parse(options.body).idToken);
+      return invalid ? result(400,{}) : result(200,{users:[firebaseUser]});
+    }
+    if(url==="https://oauth2.googleapis.com/token")return result(200,{access_token:"test"});
+    assert.ok(url.startsWith("https://firestore.googleapis.com/v1/projects/local-only-test/databases/(default)/documents/chandaEvents/december-31-2026"));
+    assert.equal(options.headers.Authorization,"Bearer test");
+    if(options.method==="PATCH"){
+      const params=new URL(url).searchParams;
+      if(!stored)assert.equal(params.get("currentDocument.exists"),"false");
+      else assert.equal(params.get("currentDocument.updateTime"),stored.updateTime);
+      if(conflict)return result(400,{error:{status:"FAILED_PRECONDITION"}});
+      patchCount++;
+      stored={...JSON.parse(options.body),updateTime:new Date(1800000000000+patchCount).toISOString()};
+    }
+    return stored ? result(200,stored) : result(404,{error:{status:"NOT_FOUND"}});
+  });
+  const add={action:"add",name:"ఏ. పరీక్ష",version:"new"};
+  delete process.env.CHANDA_ADMIN_EMAIL;
+  assert.equal((await call("POST",add,mockHeader())).status,503);
+  process.env.CHANDA_ADMIN_EMAIL = owner;
+  assert.equal((await call("DELETE")).status,405);
+  assert.equal((await call("POST",add)).status,401);
+  assert.equal((await call("POST",add,mockHeader(),"text/plain")).status,415);
+  assert.deepEqual((await call("GET")).names,[]);
+  invalid=true;
+  assert.equal((await call("POST",add,mockHeader())).status,401);
+  invalid=false;
+  firebaseUser={...account,email:"other@example.invalid"};
+  assert.equal((await call("POST",{...add,email:owner},mockHeader({email:firebaseUser.email}))).status,403);
+  firebaseUser={...account,emailVerified:false};
+  assert.equal((await call("POST",add,mockHeader())).status,403);
+  firebaseUser=account;
+  for (const patch of [{aud:"wrong"},{sub:"other"},{exp:0},{firebase:{sign_in_provider:"password"}},{email_verified:false}]){
+    assert.equal((await call("POST",add,mockHeader(patch))).status,403);
+  }
+  const post=body=>call("POST",body,mockHeader());
+  assert.equal((await post({action:"check"})).status,200);
+  assert.equal((await post({...add,name:"<b>bad</b>"})).status,400);
+  assert.equal(patchCount,0);
+  const seed={action:"import",version:"new",entries:["ఏ. పరీక్ష","బి. ఉదాహరణ"]};
+  let r=await post(seed);
+  assert.equal(r.status,200);
+  assert.deepEqual((await call("GET")).names,seed.entries);
+  assert.equal((await post({...seed,version:r.version})).status,409);
+  assert.equal((await post(add)).status,409);
+  assert.equal((await post({action:"remove",index:99,version:r.version})).status,400);
+  r=await post({...add,version:r.version,name:"సి. నమూనా"});
+  assert.equal(r.names.length,3);
+  r=await post({action:"edit",index:2,version:r.version,name:"డి. నమూనా"});
+  assert.equal(r.names[2],"డి. నమూనా");
+  conflict=true;
+  assert.equal((await post({action:"remove",index:1,version:r.version})).status,409);
+  conflict=false;
+  r=await post({action:"remove",index:1,version:r.version});
+  assert.deepEqual(r.names,["ఏ. పరీక్ష","డి. నమూనా"]);
+  assert.equal(patchCount,4);
+});

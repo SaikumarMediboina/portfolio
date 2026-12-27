@@ -1,0 +1,153 @@
+import { parseServiceAccount, getGoogleAccessToken } from "./send-update.js";
+
+// One document per event, distinct from all membership and expense records.
+// The service account is used only on this server. No public Firestore rules.
+const eventId = "december-31-2026";
+const maxHomes = 1000;
+let cache;
+let pendingToken;
+
+class Problem extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+const fail = (status, code) => { throw new Problem(status, code); };
+
+async function requestJSON(url, init = {}) {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(8500) });
+  const body = await response.json().catch(() => null);
+  return { status: response.status, body };
+}
+
+async function requireOwner(req) {
+  const raw = /^Bearer ([^\s]+)$/.exec(req.headers.authorization || "")?.[1];
+  if (!raw || raw.length > 8192) fail(401, "sign_in");
+  // Only the server can select an owner. Leave editing disabled until configured.
+  const owner = (process.env.CHANDA_ADMIN_EMAIL || "").trim().toLowerCase();
+  const project = process.env.VITE_FIREBASE_PROJECT_ID;
+  const key = process.env.VITE_FIREBASE_API_KEY;
+  if (!owner || !key || !project) fail(503, "admin_setup");
+
+  // Firebase validates the end-user ID token and resolves its account.
+  // Never accept an email, UID or role supplied in the request body.
+  const { status, body } = await requestJSON(
+    "https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=" + encodeURIComponent(key),
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ idToken: raw }) },
+  );
+  if (status >= 500 || status === 429) fail(503, "auth_unavailable");
+  const user = body?.users?.[0];
+  if (status !== 200 || !user?.localId || user.disabled) fail(401, "sign_in");
+
+  // Require this project's verified Google sign-in, not another linked provider.
+  let claims;
+  try { claims = JSON.parse(Buffer.from(raw.split(".")[1], "base64url").toString()); }
+  catch { fail(401, "sign_in"); }
+  if (claims?.aud !== project || claims.iss !== "https://securetoken.google.com/" + project ||
+      claims.sub !== user.localId || claims.firebase?.sign_in_provider !== "google.com" ||
+      !Number.isFinite(claims.exp) || claims.exp <= Date.now() / 1000 ||
+      claims.email_verified !== true || user.emailVerified !== true ||
+      claims.email?.toLowerCase() !== owner || user.email?.toLowerCase() !== owner ||
+      !user.providerUserInfo?.some(p => p.providerId === "google.com" && p.email?.toLowerCase() === owner)) {
+    fail(403, "owner_only");
+  }
+}
+
+async function database() {
+  let account;
+  try { account = parseServiceAccount(); } catch { fail(503, "database_setup"); }
+  if (!account?.project_id || !account.client_email || !account.private_key ||
+      account.project_id !== process.env.VITE_FIREBASE_PROJECT_ID) fail(503, "database_setup");
+  if (!cache || cache.until < Date.now()) {
+    pendingToken ??= getGoogleAccessToken(account).finally(() => { pendingToken = null; });
+    const token = await pendingToken;
+    if (!token) fail(503, "database_setup");
+    cache = { token, until: Date.now() + 45 * 60000 };
+  }
+  return {
+    url: "https://firestore.googleapis.com/v1/projects/" + encodeURIComponent(account.project_id) +
+         "/databases/(default)/documents/chandaEvents/" + eventId,
+    headers: { Authorization: "Bearer " + cache.token, "Content-Type": "application/json" },
+  };
+}
+
+function cleanName(value) {
+  if (typeof value !== "string") fail(400, "invalid_name");
+  const name = value.normalize("NFC").trim().replace(/\s+/gu, " ");
+  if (!name || name.length > 90 || !/\p{L}/u.test(name) ||
+      !/^[\p{L}\p{M}\u200c\u200d .'’()\-]+$/u.test(name)) fail(400, "invalid_name");
+  return name;
+}
+
+async function load(db) {
+  const {status, body} = await requestJSON(db.url, {headers: db.headers});
+  if (status === 404 && body?.error?.status === "NOT_FOUND") {
+    return { names: [], version: "new", updatedAt: null };
+  }
+  if (status === 401) cache = null;
+  if (status !== 200 || !body?.updateTime || !body?.fields?.names?.arrayValue) fail(503, "database");
+  const fields = body.fields.names.arrayValue.values ?? [];
+  return {names: fields.map(entry => cleanName(entry.stringValue)), version: body.updateTime, updatedAt: body.updateTime};
+}
+
+function change(names, command) {
+  const { action, index, name, entries } = command;
+  if (action === "import") {
+    if (names.length) fail(409, "changed");
+    if (!Array.isArray(entries) || !entries.length || entries.length > maxHomes) fail(400, "invalid_list");
+    return entries.map(cleanName);
+  }
+  if (action === "add") {
+    if (names.length >= maxHomes) fail(400, "full");
+    names.push(cleanName(name));
+  } else {
+    if (!Number.isInteger(index) || index < 0 || index >= names.length) fail(400, "invalid_index");
+    if (action === "edit") names[index] = cleanName(name);
+    else if (action === "remove") names.splice(index, 1);
+    else fail(400, "invalid_action");
+  }
+  return names;
+}
+
+async function commit(db, names, version) {
+  const condition = version === "new" ? "currentDocument.exists=false" :
+    "currentDocument.updateTime=" + encodeURIComponent(version);
+  const { status, body } = await requestJSON(db.url + "?" + condition, {
+    method: "PATCH", headers: db.headers,
+    body: JSON.stringify({ fields: {
+      names: { arrayValue: { values: names.map(stringValue => ({stringValue})) } }
+    } }),
+  });
+  if (status === 409 || status === 412 ||
+      ["ALREADY_EXISTS","ABORTED","FAILED_PRECONDITION"].includes(body?.error?.status)) fail(409, "changed");
+  if (status !== 200 || !body?.updateTime) fail(503, "database");
+  return { names, version: body.updateTime, updatedAt: body.updateTime };
+}
+
+export default async function handler(req, res) {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+  try {
+    const writing = req.method === "POST";
+    if (!writing && req.method !== "GET") {
+      res.setHeader("Allow", "GET, POST");
+      fail(405, "method");
+    }
+    if (writing) {
+      if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] || "")) fail(415, "json_only");
+      await requireOwner(req);
+      if (!["check","add","edit","remove","import"].includes(req.body?.action)) fail(400, "invalid_action");
+    }
+    const db = await database();
+    let state = await load(db);
+    if (writing && req.body.action !== "check") {
+      if (req.body.version !== state.version) fail(409, "changed");
+      state = await commit(db, change(state.names, req.body), state.version);
+    }
+    return res.status(200).json(state);
+  } catch (error) {
+    if (error instanceof Problem) return res.status(error.status).json({ error: error.message });
+    return res.status(503).json({ error: "unavailable" });
+  }
+}

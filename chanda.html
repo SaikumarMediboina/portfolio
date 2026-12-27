@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="te">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="theme-color" content="#fafaf6">
+  <title>డిసెంబర్ 31 చందా జాబితా · SKM</title>
+  <meta property="og:title" content="డిసెంబర్ 31 చందా జాబితా">
+  <meta property="og:description" content="చందా ఇచ్చినవారి పేర్లు, మొత్తం వసూళ్లు">
+  <link rel="stylesheet" href="/src/chanda/style.css">
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/" aria-label="Sai Kumar Mediboina">SKM<span>.</span></a>
+      <div class="group">
+        <a id="viewer" hidden href="/chanda">జాబితా చూడండి</a>
+        <button id="share" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M9 11l6-4M9 13l6 4"/></svg>షేర్
+        </button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <p class="date">31 డిసెంబర్ 2026</p>
+        <h1>చందా జాబితా</h1>
+      </div>
+      <span id="updated" class="sub"></span>
+    </div>
+    <section class="summary" aria-label="మొత్తం వివరాలు">
+      <div><p>మొత్తం చందా</p><strong id="total">—</strong></div>
+      <div><p>మొత్తం ఇళ్లు</p><strong id="count">—</strong></div>
+      <div><p>ఇంటికి</p><strong>₹500</strong></div>
+      <svg class="spark" viewBox="0 0 200 140" aria-hidden="true">
+        <defs>
+          <g id="bloom" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path id="petal" d="M0-11V-33M0-42V-47M0 11V33M0 42V47"/>
+            <use href="#petal" transform="rotate(30)"/><use href="#petal" transform="rotate(60)"/>
+            <use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(120)"/>
+            <use href="#petal" transform="rotate(150)"/>
+            <circle r="20" stroke-width="3" stroke-dasharray="0 10.47" transform="rotate(15)"/>
+          </g>
+        </defs>
+        <use href="#bloom" transform="translate(77 60) scale(1.15)" color="#efa885"/>
+        <use href="#bloom" transform="translate(159 92) scale(.72)" color="#e1dbbd"/>
+        <path d="M143 21v14m-7-7h14M36 100v13m-7-7h14" stroke="#efa885" stroke-width="2"/>
+      </svg>
+    </section>
+    <noscript>జాబితా చూడటానికి బ్రౌజర్‌లో JavaScript ఆన్ చేయండి.</noscript>
+    <section class="manage" id="manage" hidden>
+      <div class="bar">
+        <div><h2>అడ్మిన్</h2><p id="identity" class="sub" role="status">ఖాతాను తనిఖీ చేస్తున్నాం…</p></div>
+        <div class="group">
+          <button id="login" hidden>Google తో లాగిన్</button>
+          <button id="logout" hidden>లాగౌట్</button>
+        </div>
+      </div>
+      <div id="actions" class="group" hidden>
+        <button id="add" class="primary">+ పేరు చేర్చు</button>
+        <button id="import">HTML ఫైల్ ఎంచుకోండి</button>
+        <input id="file" type="file" accept=".html,.htm,text/html" hidden>
+        <span id="hint" class="sub"></span>
+      </div>
+    </section>
+    <div id="error" class="error" role="alert" hidden><span id="reason"></span><button id="retry">మళ్లీ ప్రయత్నించు</button></div>
+    <div class="tools">
+      <h2>చందా ఇచ్చినవారు</h2>
+      <div class="group">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" id="filter" aria-label="పేరు లేదా క్రమ సంఖ్య" placeholder="పేరు లేదా క్రమ సంఖ్య">
+        </label>
+        <button id="zoom" aria-pressed="false" aria-label="అక్షరాల పరిమాణం మార్చండి">A+</button>
+      </div>
+    </div>
+    <div id="list" aria-busy="true"><p class="empty">జాబితా తెరుచుకుంటోంది…</p></div>
+    <footer class="bar sub">
+      <span id="feedback" role="status"></span>
+      <div class="group"><button id="refresh">రిఫ్రెష్</button><a href="/chanda/admin" id="adminLink">అడ్మిన్</a></div>
+    </footer>
+  </main>
+  <dialog id="editor" aria-labelledby="heading">
+    <form id="editForm">
+      <div class="bar"><h2 id="heading"></h2><button class="close" type="button" aria-label="మూసివేయి">×</button></div>
+      <label id="nameField">పేరు<input id="name" maxlength="90" autocomplete="off" placeholder="తెలుగులో పేరు నమోదు చేయండి"></label>
+      <p id="summary"></p><ol id="preview" hidden></ol>
+      <p id="notice" class="sub" role="alert"></p>
+      <div class="group">
+        <button type="button" id="delete" class="danger">తొలగించు</button>
+        <button class="primary" id="submit" type="submit">సేవ్ చేయి</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="sharing" aria-labelledby="shareHeading">
+    <div class="bar"><h2 id="shareHeading">జాబితా పంచుకోండి</h2><button class="close" aria-label="మూసివేయి">×</button></div>
+    <button id="native" class="primary" hidden>లింక్ షేర్ చేయండి</button>
+    <button id="copyLink">లింక్ కాపీ చేయండి</button>
+    <button id="copyList">WhatsApp కోసం జాబితా కాపీ చేయండి</button>
+    <button id="picture">ఇమేజ్‌గా దాచుకోండి</button>
+    <button id="print">ప్రింట్ / PDF</button>
+    <textarea id="manual" rows="5" hidden readonly aria-label="కాపీ చేయవలసిన వివరాలు"></textarea>
+    <img id="picturePreview" hidden alt="చందా జాబితా">
+    <p class="sub" id="message" role="status"></p>
+  </dialog>
+  <script type="module" src="/src/chanda/main.js"></script>
+</body>
+</html>

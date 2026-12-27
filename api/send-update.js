@@ -17,7 +17,7 @@ function base64Url(value) {
     .replace(/\//g, "_");
 }
 
-function parseServiceAccount() {
+export function parseServiceAccount() {
   if (process.env.FIREBASE_SERVICE_ACCOUNT_BASE64) {
     return JSON.parse(
       Buffer.from(process.env.FIREBASE_SERVICE_ACCOUNT_BASE64, "base64").toString("utf8"),
@@ -65,7 +65,7 @@ function createServiceAccountJwt(serviceAccount) {
   return `${unsignedJwt}.${base64Url(signature)}`;
 }
 
-async function getGoogleAccessToken(serviceAccount) {
+export async function getGoogleAccessToken(serviceAccount) {
   const assertion = createServiceAccountJwt(serviceAccount);
   const response = await fetch(GOOGLE_TOKEN_URL, {
     method: "POST",

@@ -1,0 +1,297 @@
+import { money, matches, normalize, readBackup } from "./ledger.js";
+import { setupSharing } from "./share.js";
+
+const $ = id => document.getElementById(id);
+const adminPage = location.pathname.replace(/\/+$/, "") === "/chanda/admin";
+const wide = matchMedia("(min-width: 901px)");
+const editor = $("editor");
+const filter = $("filter");
+const storageErrors = {
+  admin_setup: "అడ్మిన్ ఖాతా సెటప్ పూర్తికాలేదు.",
+  database_setup: "సర్వర్‌లో Firebase సెటప్ తనిఖీ చేయాలి.",
+  sign_in: "దయచేసి మీ Google ఖాతాతో మళ్లీ లాగిన్ అవ్వండి.",
+  owner_only: "ఈ ఖాతాకు జాబితా మార్చే అనుమతి లేదు.",
+  invalid_name: "పేరులో అక్షరాలు మాత్రమే ఇవ్వండి. ఫోన్ నంబరు, UPI వివరాలు వద్దు.",
+  invalid_list: "పేర్లు ఉన్న HTML కాపీని ఎంచుకోండి.",
+  changed: "జాబితా మారింది. తాజా వివరాలు చూసి మళ్లీ ప్రయత్నించండి.",
+  full: "జాబితాలో గరిష్ఠంగా 1,000 పేర్లు చేర్చవచ్చు.",
+};
+const explain = error => storageErrors[error.message] || "సర్వర్‌ను చేరుకోలేకపోయాం. మళ్లీ ప్రయత్నించండి.";
+let state = null;
+let owner = null;
+let big = false;
+let editing = null;
+let saving = false;
+let loading = false;
+let generation = 0;
+const dateFormat = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", day:"numeric", month:"short", hour:"numeric", minute:"2-digit",
+});
+
+async function api(command, user) {
+  const request = {cache:"no-store"};
+  if (command) {
+    const token = await user.getIdToken();
+    request.method = "POST";
+    request.headers = {Authorization: "Bearer " + token, "Content-Type": "application/json"};
+    request.body = JSON.stringify(command);
+  }
+  const control = new AbortController();
+  const timer = setTimeout(() => control.abort(), 22000);
+  try {
+    const res = await fetch("/api/chanda", { ...request, signal: control.signal });
+    const value = await res.json();
+    if (!res.ok) throw Error(value.error || "unavailable");
+    if (!Array.isArray(value.names) || !value.version) throw Error("unavailable");
+    return value;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function draw(print = false) {
+  const list = $("list");
+  const ready = !!state;
+  const names = state?.names ?? [];
+  const search = !print && filter.value.trim();
+  const results = matches(names, search || "");
+  const columns = (print || (wide.matches && !big)) && results.length > 1 ? 2 : 1;
+  const half = Math.ceil(results.length / columns);
+  $("count").textContent = ready ? names.length : "—";
+  $("total").textContent = ready ? money(names.length) : "—";
+  $("updated").textContent = state?.updatedAt ? "చివరి మార్పు · " + dateFormat.format(new Date(state.updatedAt)) + " IST" : "";
+  $("actions").hidden = !owner || !ready;
+  $("import").hidden = !!names.length;
+  $("hint").textContent = names.length ? "సవరించడానికి పేరుపై నొక్కండి." : "ఇప్పటి జాబితాను లోడ్ చేయడానికి పేర్లు ఉన్న HTML కాపీని ఎంచుకోండి.";
+  $("feedback").textContent = search && ready ? results.length + " ఫలితాలు" : "";
+  for (const key of ["picture", "copyList", "print"]) $(key).disabled = !names.length;
+  list.setAttribute("aria-busy", "false");
+  list.className = !print && big ? "large" : columns === 1 ? "single" : "";
+  list.replaceChildren();
+  if (!results.length) {
+    const message = !ready ? "జాబితా అందుబాటులో లేదు." : names.length ? "ఈ పేరుతో ఎవరూ లేరు." : "ఇంకా పేర్లు చేర్చలేదు.";
+    list.append(el("p", message, "empty"));
+    return;
+  }
+  for (let i = 0; i < columns; i++) {
+    const section = el("div", undefined, "column");
+    const head = el("div", undefined, "item head");
+    head.append(el("span", "క్ర.సం."), el("span", "పేరు"), el("span", "చందా"));
+    section.append(head);
+    for (const { name, index } of results.slice(i * half, (i + 1) * half)) {
+      const line = el(owner && !print ? "button" : "div", undefined, "item");
+      line.append(el("span", index + 1), el("span", name), el("b", money(1)));
+      if (owner && !print) line.onclick = () => openForm("edit", index);
+      section.append(line);
+    }
+    if (i === columns - 1) {
+      const sum = el("div", undefined, "sum");
+      sum.append(el("span", search ? "ఫలితాల మొత్తం" : "మొత్తం చందా"), el("strong", money(results.length)));
+      section.append(sum);
+    }
+    list.append(section);
+  }
+}
+
+function accept(value) {
+  const changed = state?.version !== value.version;
+  state = value;
+  $("error").hidden = true;
+  if (changed) draw();
+}
+function report(error) {
+  $("error").hidden = false;
+  $("reason").textContent = explain(error) + (state ? " చివరిగా అందిన జాబితా కనిపిస్తోంది." : "");
+}
+
+async function refresh() {
+  if (loading || saving || editor.open) return;
+  const ticket = generation;
+  loading = true;
+  $("refresh").disabled = true;
+  try {
+    const value = await api();
+    if (ticket === generation && !editor.open) accept(value);
+  } catch (error) {
+    if (ticket === generation) {
+      report(error);
+      if (!state) draw();
+    }
+  } finally {
+    loading = false;
+    $("refresh").disabled = false;
+  }
+}
+
+function openForm(action, index = -1, entries = []) {
+  if (!owner || !state || saving) return;
+  editing = { action, version: state.version, index, entries, duplicate: null };
+  const importing = action === "import";
+  $("heading").textContent = importing ? "జాబితా తనిఖీ చేయండి" : action === "add" ? "పేరు చేర్చండి" : "పేరు సవరించండి";
+  $("nameField").hidden = importing;
+  $("name").required = !importing;
+  $("name").value = state.names[index] || "";
+  $("delete").hidden = action !== "edit";
+  $("submit").textContent = importing ? "జాబితా ప్రచురించు" : "సేవ్ చేయి";
+  $("summary").textContent = importing ? entries.length + " ఇళ్లు · " + money(entries.length) : "చందా " + money(1);
+  $("notice").textContent = importing ? "ఇక్కడ చూపిన పేర్లు, చందా వివరాలు లాగిన్ లేకుండా అందరికీ కనిపిస్తాయి." : "";
+  $("preview").replaceChildren(...entries.map(n => el("li", n)));
+  $("preview").hidden = !importing;
+  editor.showModal();
+  if (!importing) $("name").focus();
+}
+
+$("delete").onclick = () => {
+  if (!editing || saving) return;
+  editing.action = "remove";
+  $("heading").textContent = "పేరు తొలగించాలా?";
+  $("summary").textContent = state.names[editing.index] + " · " + money(1);
+  $("nameField").hidden = true;
+  $("name").required = false;
+  $("delete").hidden = true;
+  $("notice").textContent = "జాబితా నుంచి ఈ పేరు, చందా తొలగిపోతాయి.";
+  $("submit").textContent = "అవును, తొలగించు";
+};
+$("name").oninput = () => {
+  if (editing) editing.duplicate = null;
+  $("submit").textContent = "సేవ్ చేయి";
+  $("notice").textContent = "";
+};
+$("editForm").onsubmit = async event => {
+  event.preventDefault();
+  if (!owner || !editing || saving) return;
+  const { action, version, index, entries } = editing;
+  const command = { action, version };
+  if (action === "import") command.entries = entries;
+  if (action === "remove" || action === "edit") command.index = index;
+  if (action === "add" || action === "edit") {
+    const name = $("name").value.split(/\(?\s*VPA\s*:/i)[0].trim();
+    if (!name) { $("notice").textContent = "పేరు ఇవ్వండి."; return; }
+    if (editing.duplicate !== name && state.names.some((n, i) => i !== index && normalize(n) === normalize(name))) {
+      $("notice").textContent = "ఈ పేరు ఇప్పటికే ఉంది. మళ్లీ నమోదు చేయాలా?";
+      $("submit").textContent = "అవును, సేవ్ చేయి";
+      editing.duplicate = name;
+      return;
+    }
+    command.name = name;
+  }
+  saving = true;
+  generation++;
+  const controls = [...editor.querySelectorAll("button,input")];
+  controls.forEach(control => { control.disabled = true; });
+  $("notice").textContent = "సేవ్ చేస్తున్నాం…";
+  let reload = false;
+  try {
+    const value = await api(command, owner);
+    filter.value = "";
+    accept(value);
+    editor.close();
+    $("feedback").textContent = "జాబితా సేవ్ అయింది.";
+  } catch (error) {
+    if (["changed","owner_only","sign_in"].includes(error.message)) {
+      if (error.message !== "changed") {
+        owner = null;
+        $("identity").textContent = explain(error);
+        draw();
+      }
+      editor.close();
+      $("feedback").textContent = explain(error);
+      reload = true;
+    } else {
+      $("notice").textContent = explain(error);
+    }
+  } finally {
+    saving = false;
+    controls.forEach(control => { control.disabled = false; });
+    if (reload) await refresh();
+  }
+};
+editor.oncancel = e => { if (saving) e.preventDefault(); };
+editor.onclose = () => { editing = null; $("preview").replaceChildren(); };
+$("add").onclick = () => openForm("add");
+$("import").onclick = () => { $("file").value = ""; $("file").click(); };
+$("file").onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    if (file.size > 4000000) throw Error("invalid_list");
+    const entries = readBackup(await file.text());
+    if (state && state.names.length === 0) openForm("import", -1, entries);
+  } catch {
+    $("hint").textContent = "పేర్లు ఉన్న Dec31-Chanda.html కాపీని ఎంచుకోండి.";
+  }
+};
+
+async function initAdmin() {
+  $("adminLink").hidden = true;
+  $("manage").hidden = false;
+  $("viewer").hidden = false;
+  const login = $("login"), logout = $("logout"), note = $("identity");
+  try {
+    const [{ auth, googleProvider }, fb] = await Promise.all([
+      import("../lib/firebase"), import("firebase/auth"),
+    ]);
+    if (!auth || !googleProvider) throw Error("admin_setup");
+    login.onclick = async () => {
+      try { await fb.signInWithPopup(auth, googleProvider); }
+      catch { note.textContent = "Google లాగిన్ పూర్తి కాలేదు. పాప్‌అప్‌కు అనుమతి ఇచ్చి మళ్లీ ప్రయత్నించండి."; }
+    };
+    logout.onclick = async () => {
+      try { await fb.signOut(auth); }
+      catch { note.textContent = "లాగౌట్ కాలేదు. మళ్లీ ప్రయత్నించండి."; }
+    };
+    fb.onAuthStateChanged(auth, async user => {
+      const ticket = ++generation;
+      owner = null;
+      if (editor.open) editor.close();
+      login.hidden = !!user;
+      logout.hidden = !user;
+      if (state) draw();
+      if (!user) {
+        note.textContent = "పేర్లు మార్చడానికి అడ్మిన్ ఖాతాతో లాగిన్ అవ్వండి.";
+        await refresh();
+        return;
+      }
+      note.textContent = "అనుమతి తనిఖీ చేస్తున్నాం…";
+      try {
+        const value = await api({action:"check"}, user);
+        if (ticket !== generation) return;
+        owner = user;
+        note.textContent = "ఈ జాబితాను మీరు సవరించవచ్చు.";
+        accept(value);
+        draw();
+      } catch (error) {
+        if (ticket !== generation) return;
+        note.textContent = explain(error);
+        await refresh();
+      }
+    });
+  } catch {
+    $("identity").textContent = "Google లాగిన్ అందుబాటులో లేదు. పేజీ మళ్లీ తెరవండి.";
+    await refresh();
+  }
+}
+
+document.querySelectorAll(".close").forEach(b => { b.onclick = () => b.closest("dialog").close(); });
+$("refresh").onclick = $("retry").onclick = refresh;
+filter.oninput = () => { if (state) draw(); };
+$("zoom").onclick = () => {
+  big = !big;
+  $("zoom").textContent = big ? "A−" : "A+";
+  $("zoom").setAttribute("aria-pressed", String(big));
+  if (state) draw();
+};
+wide.onchange = () => { if (state) draw(); };
+window.addEventListener("beforeprint", () => draw(true));
+window.addEventListener("afterprint", () => draw());
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+setInterval(() => { if (!document.hidden) refresh(); }, 30000);
+setupSharing(() => state?.names ?? []);
+if (adminPage) initAdmin(); else refresh();
