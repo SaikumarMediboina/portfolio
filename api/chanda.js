@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { editingEnabled } from "../src/chanda/ledger.js";
 import { parseServiceAccount, getGoogleAccessToken } from "./send-update.js";
 
 // One document per event, distinct from all membership and expense records.
@@ -126,30 +126,14 @@ async function commit(db, names, version) {
   return { names, version: body.updateTime, updatedAt: body.updateTime };
 }
 
-// Owner-approved initial data migration. The digest binds a private random
-// nonce AND the complete ordered batch. No arbitrary write or existing
-// document can be authorized here. Remove immediately after initialization.
-async function initializeEvent(req, res) {
-  if (process.env.VERCEL_ENV !== "production" || req.headers.host !== "saikumarmediboina.com" ||
-      Date.now() >= Date.parse("2026-12-27T19:17:19.287Z")) fail(403, "migration_closed");
-  const { action, nonce, entries } = req.body;
-  if (typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(nonce) ||
-      !Array.isArray(entries) || entries.length !== 21 || Object.keys(req.body).length !== 3) {
-    fail(403, "invalid_batch");
-  }
-  const digest = createHash("sha256").update(JSON.stringify({ action, nonce, entries })).digest();
-  const approved = Buffer.from("d2d0d83470b4a05a0fb26d449c9ef304f21e20160ad26c8ca05c1af05704b7f7", "hex");
-  if (!timingSafeEqual(digest, approved)) fail(403, "invalid_batch");
-  const names = change([], { action: "import", entries });
-  // "new" enforces the atomic currentDocument.exists=false precondition.
-  await commit(await database(), names, "new");
-  return res.status(201).json({ created: names.length });
-}
-
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   try {
+    if (!editingEnabled && req.method !== "GET") {
+      res.setHeader("Allow", "GET");
+      fail(405, "read_only");
+    }
     const writing = req.method === "POST";
     if (!writing && req.method !== "GET") {
       res.setHeader("Allow", "GET, POST");
@@ -157,7 +141,6 @@ export default async function handler(req, res) {
     }
     if (writing) {
       if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] || "")) fail(415, "json_only");
-      if (req.body?.action === "initialize-dec31") return await initializeEvent(req, res);
       await requireOwner(req);
       if (!["check","add","edit","remove","import"].includes(req.body?.action)) fail(400, "invalid_action");
     }

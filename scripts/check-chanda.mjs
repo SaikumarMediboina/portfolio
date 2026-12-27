@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { generateKeyPairSync } from "node:crypto";
 import handler from "../api/chanda.js";
-import { readBackup, money, matches } from "../src/chanda/ledger.js";
+import { editingEnabled, readBackup, money, matches } from "../src/chanda/ledger.js";
 
 const owner = "owner@example.invalid";
 const project = "local-only-test";
@@ -31,7 +31,8 @@ test("backup reads only names and calculates amounts", () => {
   assert.throws(()=>readBackup(html.replace("ఎ. పరీక్ష","A@bank")));
 });
 
-test("public reads, Google owner writes, concurrent edits and one-time import", async t=>{
+test(editingEnabled ? "Google owner writes, concurrent edits and one-time import" :
+  "public reads remain available and writes are paused even for the Google owner", async t=>{
   const privateKey = generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({type:"pkcs8",format:"pem"});
   process.env.VITE_FIREBASE_PROJECT_ID=project;
   process.env.VITE_FIREBASE_API_KEY="test";
@@ -58,6 +59,22 @@ test("public reads, Google owner writes, concurrent edits and one-time import", 
     }
     return stored ? result(200,stored) : result(404,{error:{status:"NOT_FOUND"}});
   });
+  if (!editingEnabled) {
+    process.env.CHANDA_ADMIN_EMAIL = owner;
+    for (const action of ["check", "add", "edit", "remove", "import"]) {
+      for (const token of [undefined, mockHeader()]) {
+        const result = await call("POST", {action, version:"new"}, token);
+        assert.equal(result.status, 405);
+        assert.equal(result.error, "read_only");
+      }
+    }
+    assert.equal((await call("DELETE")).status, 405);
+    assert.equal(patchCount, 0);
+    assert.deepEqual((await call("GET")).names, []);
+    stored = { updateTime:"v1", fields:{names:{arrayValue:{values:[{stringValue:"ఏ. పరీక్ష"}]}}} };
+    assert.deepEqual((await call("GET")).names, ["ఏ. పరీక్ష"]);
+    return;
+  }
   const add={action:"add",name:"ఏ. పరీక్ష",version:"new"};
   delete process.env.CHANDA_ADMIN_EMAIL;
   assert.equal((await call("POST",add,mockHeader())).status,503);

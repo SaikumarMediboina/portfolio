@@ -1,8 +1,17 @@
-import { money, matches, normalize, readBackup, readEntries } from "./ledger.js";
+import { editingEnabled, money, matches, normalize, readBackup, readEntries } from "./ledger.js";
 import { setupSharing } from "./share.js";
 
 const $ = id => document.getElementById(id);
-const adminPage = location.pathname.replace(/\/+$/, "") === "/chanda/admin";
+const adminPath = location.pathname.replace(/\/+$/, "") === "/chanda/admin";
+const adminPage = editingEnabled && adminPath;
+if (!editingEnabled && (adminPath || location.hash?.startsWith("#review="))) {
+  history.replaceState(null, "", "/chanda");
+}
+if (editingEnabled && !adminPage) {
+  $("adminLink").href = "/chanda/admin";
+  $("adminLink").textContent = "అడ్మిన్";
+  $("adminLink").hidden = false;
+}
 // An offline copy can hand off a proposed list in a URL fragment. Discard
 // the fragment before sign-in. Only the owner can review and publish it.
 let incoming = null;

@@ -1,3 +1,5 @@
+// This release is read-only. Both the API and the page enforce the same setting.
+export const editingEnabled = false;
 export const amount = 500;
 export const money = count => "₹" + (count * amount).toLocaleString("en-IN");
 export const normalize = value => value.normalize().toLowerCase().replace(/[.\s]/gu, "");
