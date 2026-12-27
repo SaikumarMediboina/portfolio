@@ -75,7 +75,7 @@ dialog input,textarea{display:block;width:100%;background:white;border:1px solid
 @media(max-width:640px){
  .wrap{width:calc(100% - 32px)}
  header .bar{min-height:60px}.brand{font-size:23px}
- .intro{padding:22px 0 16px;display:block}.intro .sub{font-size:13px}
+ .intro{padding:22px 0 16px;display:block}
  .summary{padding:14px 18px;grid-template-columns:minmax(0,1fr) 32%}
  .summary p{font-size:16px}.summary strong{font-size:clamp(31px,8vw,40px);margin-top:3px}.spark{height:72px}
  .tools{display:block;margin:20px 0 12px}.tools h2{font-size:19px;margin-bottom:10px}

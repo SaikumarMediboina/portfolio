@@ -45,9 +45,6 @@ let editing = null;
 let saving = false;
 let loading = false;
 let generation = 0;
-const dateFormat = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata", day:"numeric", month:"short", hour:"numeric", minute:"2-digit",
-});
 
 async function api(command, user) {
   const request = {cache:"no-store"};
@@ -86,7 +83,6 @@ function draw(print = false) {
   const columns = (print || (wide.matches && !big)) && results.length > 1 ? 2 : 1;
   const half = Math.ceil(results.length / columns);
   $("total").textContent = ready ? money(names.length) : "—";
-  $("updated").textContent = state?.updatedAt ? "చివరి మార్పు · " + dateFormat.format(new Date(state.updatedAt)) + " IST" : "";
   $("actions").hidden = !owner || !ready;
   $("import").hidden = !!names.length;
   $("hint").textContent = names.length ? "సవరించడానికి పేరుపై నొక్కండి." : "ఇప్పటి జాబితాను లోడ్ చేయడానికి పేర్లు ఉన్న HTML కాపీని ఎంచుకోండి.";
