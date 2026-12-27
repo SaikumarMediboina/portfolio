@@ -31,6 +31,22 @@ test("backup reads only names and calculates amounts", () => {
   assert.throws(()=>readBackup(html.replace("ఎ. పరీక్ష","A@bank")));
 });
 
+test("English queries return the original Telugu text and serial numbers", () => {
+  const list = ["ఎ. దీపం", "బి. దీపం", "కె. లక్ష్మి", "ఎం. చంద్రుడు"];
+  const rows = query => matches(list, query).map(row => row.index + 1);
+  assert.deepEqual(rows("DEEP"), [1, 2]);
+  assert.deepEqual(rows("dipam"), [1, 2]);
+  assert.deepEqual(matches(list, " b.  Deepam "), [{ name: list[1], index: 1 }]);
+  assert.deepEqual(rows("B దీపం"), [2]);
+  assert.deepEqual(rows("k laxmi"), [3]);
+  assert.deepEqual(rows("Lakshmi"), [3]);
+  assert.deepEqual(rows("m chandrudu"), [4]);
+  assert.deepEqual(rows("దీపం"), [1, 2]);
+  assert.deepEqual(rows("2"), [2]);
+  assert.deepEqual(rows("missing"), []);
+  assert.deepEqual(rows(""), [1, 2, 3, 4]);
+});
+
 test(editingEnabled ? "Google owner writes, concurrent edits and one-time import" :
   "public reads remain available and writes are paused even for the Google owner", async t=>{
   const privateKey = generateKeyPairSync("ec",{namedCurve:"P-256"}).privateKey.export({type:"pkcs8",format:"pem"});
