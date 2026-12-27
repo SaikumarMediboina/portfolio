@@ -40,7 +40,7 @@ function picture(names) {
   }
   if (columns === 2) box("#deded5",998,0,4,height);
   box("#242421",0,height-116,width,116);
-  label("మొత్తం చందా (" + names.length + " ఇళ్లు)",36,height-40,50,"white","left",624);
+  label("మొత్తం చందా",36,height-40,50,"white","left",624);
   label(money(names.length),width-35,height-38,62,"#ffbf9f","right",304);
   return canvas.toDataURL("image/png");
 }

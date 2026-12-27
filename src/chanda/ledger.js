@@ -12,7 +12,10 @@ export function matches(names, query) {
 // upload the source file, payment metadata or the English search aliases.
 export function readBackup(text) {
   const match = text.match(/<script\b[^>]*\bid=["']data["'][^>]*>([\s\S]*?)<\/script\s*>/i);
-  const rows = match && JSON.parse(match[1]);
+  return readEntries(match && JSON.parse(match[1]));
+}
+
+export function readEntries(rows) {
   if (!Array.isArray(rows) || !rows.length || rows.length > 1000) throw Error("invalid_list");
   return rows.map(row => {
     if (!Array.isArray(row) || typeof row[0] !== "string") throw Error("invalid_list");
@@ -27,5 +30,5 @@ export function readBackup(text) {
 export function asText(names) {
   return ["31 డిసెంబర్ 2026 • చందా జాబితా", "",
     ...names.map((name, index) => (index + 1) + ". " + name + " — " + money(1)),
-    "", "మొత్తం ఇళ్లు — " + names.length, "మొత్తం చందా — " + money(names.length)].join("\n");
+    "", "మొత్తం చందా — " + money(names.length)].join("\n");
 }

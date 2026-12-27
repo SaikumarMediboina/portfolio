@@ -1,8 +1,20 @@
-import { money, matches, normalize, readBackup } from "./ledger.js";
+import { money, matches, normalize, readBackup, readEntries } from "./ledger.js";
 import { setupSharing } from "./share.js";
 
 const $ = id => document.getElementById(id);
 const adminPage = location.pathname.replace(/\/+$/, "") === "/chanda/admin";
+// An offline copy can hand off a proposed list in a URL fragment. Discard
+// the fragment before sign-in. Only the owner can review and publish it.
+let incoming = null;
+if (adminPage && location.hash?.startsWith("#review=")) {
+  const fragment = location.hash.slice(8);
+  history.replaceState(null, "", location.pathname + location.search);
+  try {
+    if (fragment.length <= 60000) incoming = readEntries(JSON.parse(decodeURIComponent(fragment)));
+  } catch {
+    // A damaged handoff can still be imported with the regular file picker.
+  }
+}
 const wide = matchMedia("(min-width: 901px)");
 const editor = $("editor");
 const filter = $("filter");
@@ -64,7 +76,6 @@ function draw(print = false) {
   const results = matches(names, search || "");
   const columns = (print || (wide.matches && !big)) && results.length > 1 ? 2 : 1;
   const half = Math.ceil(results.length / columns);
-  $("count").textContent = ready ? names.length : "—";
   $("total").textContent = ready ? money(names.length) : "—";
   $("updated").textContent = state?.updatedAt ? "చివరి మార్పు · " + dateFormat.format(new Date(state.updatedAt)) + " IST" : "";
   $("actions").hidden = !owner || !ready;
@@ -140,7 +151,7 @@ function openForm(action, index = -1, entries = []) {
   $("name").value = state.names[index] || "";
   $("delete").hidden = action !== "edit";
   $("submit").textContent = importing ? "జాబితా ప్రచురించు" : "సేవ్ చేయి";
-  $("summary").textContent = importing ? entries.length + " ఇళ్లు · " + money(entries.length) : "చందా " + money(1);
+  $("summary").textContent = importing ? "మొత్తం చందా " + money(entries.length) : "చందా " + money(1);
   $("notice").textContent = importing ? "ఇక్కడ చూపిన పేర్లు, చందా వివరాలు లాగిన్ లేకుండా అందరికీ కనిపిస్తాయి." : "";
   $("preview").replaceChildren(...entries.map(n => el("li", n)));
   $("preview").hidden = !importing;
@@ -267,6 +278,11 @@ async function initAdmin() {
         note.textContent = "ఈ జాబితాను మీరు సవరించవచ్చు.";
         accept(value);
         draw();
+        if (incoming) {
+          if (state.names.length === 0 && !editor.open) openForm("import", -1, incoming);
+          else note.textContent = "జాబితాలో ఇప్పటికే పేర్లు ఉన్నాయి. కొత్త కాపీని లోడ్ చేయలేదు.";
+          incoming = null;
+        }
       } catch (error) {
         if (ticket !== generation) return;
         note.textContent = explain(error);
