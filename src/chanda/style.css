@@ -81,6 +81,7 @@ dialog p{margin:10px 0;overflow-wrap:anywhere}
 dialog input,textarea{display:block;width:100%;background:white;border:1px solid #bab9b1;border-radius:4px;padding:12px;margin-top:6px}
 #submit{margin-left:auto}
 #sharing>button{width:100%;margin-top:10px}
+#message:empty{margin:0}
 #picturePreview{max-width:100%;margin-top:12px}
 #preview{max-height:33vh;overflow:auto;padding-left:40px;background:#fff;border-block:1px solid var(--line)}
 #preview li{padding:6px 0;overflow-wrap:anywhere}

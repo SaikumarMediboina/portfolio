@@ -69,7 +69,7 @@ export function setupSharing(getNames) {
     $("native").hidden = !navigator.share;
     $("manual").hidden = $("picturePreview").hidden = true;
     for (const id of ["copyList","print","picture"]) $(id).disabled = !getNames().length;
-    message.textContent = "లింక్ తెరిచినవారికి తాజా జాబితా కనిపిస్తుంది.";
+    message.textContent = "";
     dialog.showModal();
   };
   $("native").onclick = async () => {
