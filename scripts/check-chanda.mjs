@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { generateKeyPairSync } from "node:crypto";
 import handler from "../api/chanda.js";
-import { editingEnabled, readBackup, money, matches } from "../src/chanda/ledger.js";
+import { editingEnabled, readBackup, money, matches, pageOf } from "../src/chanda/ledger.js";
 
 const owner = "owner@example.invalid";
 const project = "local-only-test";
@@ -29,6 +29,21 @@ test("backup reads only names and calculates amounts", () => {
   assert.equal(matches(["ఎ. పరీక్ష","బి. ఉదాహరణ"],"పరీక్ష").length,1);
   assert.throws(()=>readBackup("<html>not a backup</html>"));
   assert.throws(()=>readBackup(html.replace("ఎ. పరీక్ష","A@bank")));
+});
+
+test("pages hold 20 matches, keep original serials and clamp after refresh", () => {
+  for (const length of [0, 1, 19, 20, 21, 24, 40, 41, 1000]) {
+    const results = matches(Array(length).fill("దీపం"), "");
+    const first = pageOf(results, 1);
+    assert.equal(first.count, Math.max(1, Math.ceil(length / 20)));
+    assert.equal(first.rows.length, Math.min(20, length));
+    const all = Array.from({length:first.count}, (_, i) => pageOf(results, i + 1).rows).flat();
+    assert.deepEqual(all, results);
+    assert.equal(pageOf(results, 99).page, first.count);
+  }
+  const names = [...Array(20).fill("పరీక్ష"), ...Array(21).fill("దీపం")];
+  assert.deepEqual(pageOf(matches(names, "deepam"), 2).rows, [{name:"దీపం",index:40}]);
+  assert.deepEqual(pageOf(matches(names, "24"), 1).rows, [{name:"దీపం",index:23}]);
 });
 
 test("English queries return the original Telugu text and serial numbers", () => {

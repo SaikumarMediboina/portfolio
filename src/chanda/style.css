@@ -39,7 +39,20 @@ h2{font-size:22px;line-height:1.55}
 .search input{min-width:0;width:100%;outline:none;border:0;background:transparent;color:var(--ink);padding:0}
 #zoom{font:700 18px Arial;width:48px;color:var(--orange)}
 #zoom[aria-pressed=true]{background:#f8e8df}
-#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:26px}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:26px;touch-action:pan-y pinch-zoom}
+.tools{scroll-margin-top:12px}
+#pages{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;position:sticky;bottom:0;z-index:1;background:var(--paper);border-top:1px solid var(--line);padding:10px 0 max(10px,env(safe-area-inset-bottom));box-shadow:0 -6px 12px -9px #24242140}
+#pageRange{font:600 15px/1.5 Arial,sans-serif;color:var(--muted);font-variant-numeric:tabular-nums}
+.pageButtons,#pageNumbers{display:flex;align-items:center;gap:6px}
+#pages button{width:44px;height:44px;padding:0;color:var(--ink);background:white;font:600 16px Arial}
+#pages button:hover:not(:disabled){border-color:var(--orange)}
+#pages button[aria-current]{color:white;background:var(--orange);border-color:var(--orange)}
+#pages button:disabled{background:transparent;color:var(--muted);cursor:default;opacity:.45}
+@media(max-width:370px){
+ .pageButtons,#pageNumbers{gap:3px}
+ #pages button{width:39px}
+ #pageRange{font-size:13px}
+}
 #list.single,#list.large{grid-template-columns:1fr}
 .column{border-top:2px solid var(--ink)}
 .item{display:grid;grid-template-columns:48px minmax(0,1fr) auto;align-items:center;gap:12px;min-height:57px;border:0;border-bottom:1px solid var(--line);border-radius:0;width:100%;font-size:19px;font-weight:400;padding:10px 14px 10px 6px;text-align:left;line-height:1.6}
@@ -87,7 +100,7 @@ dialog input,textarea{display:block;width:100%;background:white;border:1px solid
 @media print{
  @page{margin:12mm;size:A4}
  body{background:white}.wrap{width:100%}
- header,.tools,footer.bar,.manage,.error,dialog,.spark{display:none!important}
+ header,.tools,footer.bar,.manage,.error,dialog,.spark,#pages{display:none!important}
  .summary{grid-template-columns:1fr;padding:12px 24px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  #list{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px;gap:16px}
  .item,.item b,.item>span:first-child,.sum{font-size:12px!important;min-height:31px;break-inside:avoid;padding:4px;gap:4px;grid-template-columns:34px minmax(0,1fr) auto}

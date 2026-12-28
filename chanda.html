@@ -74,6 +74,18 @@
       </div>
     </div>
     <div id="list" aria-busy="true"><p class="empty">జాబితా తెరుచుకుంటోంది…</p></div>
+    <nav id="pages" aria-label="చందా జాబితా పేజీలు" hidden>
+      <span id="pageRange" role="status" aria-atomic="true"></span>
+      <div class="pageButtons">
+        <button type="button" id="previous" aria-label="మునుపటి పేజీ" aria-controls="list">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+        </button>
+        <div id="pageNumbers"></div>
+        <button type="button" id="next" aria-label="తర్వాతి పేజీ" aria-controls="list">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+      </div>
+    </nav>
     <footer class="bar sub">
       <span id="feedback" role="status"></span>
       <div class="group"><button id="refresh">రిఫ్రెష్</button><a id="adminLink" hidden></a></div>

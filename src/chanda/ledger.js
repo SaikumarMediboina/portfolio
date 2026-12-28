@@ -73,6 +73,15 @@ export function matches(names, query) {
   });
 }
 
+// Paginate after matching to keep the original serial numbers in search results.
+export function pageOf(results, requested) {
+  const size = 20;
+  const count = Math.max(1, Math.ceil(results.length / size));
+  const page = Math.min(count, Math.max(1, requested));
+  const start = (page - 1) * size;
+  return { page, count, start, rows: results.slice(start, start + size) };
+}
+
 // Read a previous offline copy as text. Never run its HTML or scripts, and never
 // upload the source file, payment metadata or the English search aliases.
 export function readBackup(text) {

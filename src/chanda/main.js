@@ -1,4 +1,4 @@
-import { editingEnabled, money, matches, normalize, readBackup, readEntries } from "./ledger.js";
+import { editingEnabled, money, matches, pageOf, normalize, readBackup, readEntries } from "./ledger.js";
 import { setupSharing } from "./share.js";
 
 const $ = id => document.getElementById(id);
@@ -39,6 +39,8 @@ const storageErrors = {
 };
 const explain = error => storageErrors[error.message] || "సర్వర్‌ను చేరుకోలేకపోయాం. మళ్లీ ప్రయత్నించండి.";
 let state = null;
+let currentPage = 1;
+let pageCount = 1;
 let owner = null;
 let big = false;
 let editing = null;
@@ -74,14 +76,53 @@ function el(tag, text, className) {
   return node;
 }
 
+function showPages({ page, count, start, rows }, total) {
+  currentPage = page;
+  pageCount = count;
+  $("pages").hidden = count <= 1;
+  if (count <= 1) return;
+  $("pageRange").textContent = (start + 1) + "–" + (start + rows.length) + " / " + total;
+  $("previous").disabled = page === 1;
+  $("next").disabled = page === count;
+  const numbers = $("pageNumbers");
+  const first = Math.max(1, Math.min(page - 1, count - 2));
+  numbers.replaceChildren();
+  for (let n = first; n <= Math.min(first + 2, count); n++) {
+    const button = el("button", n);
+    button.type = "button";
+    button.setAttribute("aria-label", "పేజీ " + n);
+    button.setAttribute("aria-controls", "list");
+    if (n === page) button.setAttribute("aria-current", "page");
+    button.onclick = () => goToPage(n);
+    numbers.append(button);
+  }
+}
+
+function goToPage(page) {
+  if (page < 1 || page > pageCount || page === currentPage) return;
+  const focused = $("pages").contains(document.activeElement);
+  currentPage = page;
+  draw();
+  if (focused) $("pageNumbers").querySelector("[aria-current]").focus({ preventScroll: true });
+  const tools = document.querySelector(".tools");
+  if (tools.getBoundingClientRect().top < 0 || window.innerHeight < 560) {
+    tools.scrollIntoView({ block: "start" });
+  } else {
+    window.scrollTo(0, 0);
+  }
+}
+
 function draw(print = false) {
   const list = $("list");
   const ready = !!state;
   const names = state?.names ?? [];
   const search = !print && filter.value.trim();
   const results = matches(names, search || "");
-  const columns = (print || (wide.matches && !big)) && results.length > 1 ? 2 : 1;
-  const half = Math.ceil(results.length / columns);
+  const slice = pageOf(results, currentPage);
+  if (!print) showPages(slice, results.length);
+  const visible = print ? results : slice.rows;
+  const columns = (print || (wide.matches && !big)) && visible.length > 1 ? 2 : 1;
+  const half = Math.ceil(visible.length / columns);
   $("total").textContent = ready ? money(names.length) : "—";
   $("actions").hidden = !owner || !ready;
   $("import").hidden = !!names.length;
@@ -101,7 +142,7 @@ function draw(print = false) {
     const head = el("div", undefined, "item head");
     head.append(el("span", "క్ర.సం."), el("span", "పేరు"), el("span", "చందా"));
     section.append(head);
-    for (const { name, index } of results.slice(i * half, (i + 1) * half)) {
+    for (const { name, index } of visible.slice(i * half, (i + 1) * half)) {
       const line = el(owner && !print ? "button" : "div", undefined, "item");
       line.append(el("span", index + 1), el("span", name), el("b", money(1)));
       if (owner && !print) line.onclick = () => openForm("edit", index);
@@ -302,7 +343,30 @@ async function initAdmin() {
 
 document.querySelectorAll(".close").forEach(b => { b.onclick = () => b.closest("dialog").close(); });
 $("refresh").onclick = $("retry").onclick = refresh;
-filter.oninput = () => { if (state) draw(); };
+filter.oninput = () => {
+  currentPage = 1;
+  if (state) draw();
+};
+$("previous").onclick = () => goToPage(currentPage - 1);
+$("next").onclick = () => goToPage(currentPage + 1);
+
+// Allow a single horizontal swipe without intercepting vertical scroll or pinch zoom.
+let swipe = null;
+$("list").addEventListener("touchstart", event => {
+  swipe = event.touches.length === 1 && pageCount > 1 ? event.touches[0] : null;
+}, { passive: true });
+$("list").addEventListener("touchcancel", () => { swipe = null; });
+$("list").addEventListener("touchend", event => {
+  const start = swipe;
+  swipe = null;
+  if (!start || event.touches.length || !window.getSelection()?.isCollapsed) return;
+  const end = event.changedTouches[0];
+  const dx = end.clientX - start.clientX;
+  const dy = end.clientY - start.clientY;
+  if (Math.abs(dx) >= 60 && Math.abs(dx) > 2 * Math.abs(dy)) {
+    goToPage(currentPage + (dx < 0 ? 1 : -1));
+  }
+}, { passive: true });
 $("zoom").onclick = () => {
   big = !big;
   $("zoom").textContent = big ? "A−" : "A+";
