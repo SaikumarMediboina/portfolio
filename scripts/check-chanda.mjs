@@ -41,6 +41,9 @@ test("English queries return the original Telugu text and serial numbers", () =>
   assert.deepEqual(rows("k laxmi"), [3]);
   assert.deepEqual(rows("Lakshmi"), [3]);
   assert.deepEqual(rows("m chandrudu"), [4]);
+  for (const spelling of ["ayya", "aiah", "aiya"]) {
+    assert.equal(matches(["అయ్య"], spelling).length, 1);
+  }
   assert.deepEqual(rows("దీపం"), [1, 2]);
   assert.deepEqual(rows("2"), [2]);
   assert.deepEqual(rows("missing"), []);
