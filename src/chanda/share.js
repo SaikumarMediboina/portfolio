@@ -1,4 +1,4 @@
-import { asText, money } from "./ledger.js";
+import { asText, eventTitle, money } from "./ledger.js";
 
 const $ = id => document.getElementById(id);
 
@@ -6,10 +6,11 @@ function picture(names) {
   const canvas = document.createElement("canvas");
   const columns = names.length > 10 ? 2 : 1;
   const lines = Math.ceil(names.length / columns);
-  const scale = Math.min(1, 12000 / (224 + lines * 94));
+  const titleHeight = 140;
   const width = columns * 1000, height = 224 + lines * 94;
+  const scale = Math.min(1, 12000 / (height + titleHeight));
   canvas.width = Math.ceil(width * scale);
-  canvas.height = Math.ceil(height * scale);
+  canvas.height = Math.ceil((height + titleHeight) * scale);
   const ctx = canvas.getContext("2d");
   ctx.scale(scale,scale);
   function box(color, x, y, w, h) {
@@ -22,7 +23,10 @@ function picture(names) {
     ctx.textAlign = align;
     ctx.fillText(value, x, y, limit);
   }
-  box("#fafaf6",0,0,width,height);
+  box("#fafaf6",0,0,width,height + titleHeight);
+  label(eventTitle,36,66,columns === 2 ? 62 : 54,"#242421","left",width-72);
+  label("31 డిసెంబర్ 2026",36,117,36,"#92452f");
+  ctx.translate(0,titleHeight);
   box("#242421",0,0,width,108);
   for (let col = 0; col < columns; col++) {
     const x = col * 1000;
@@ -69,7 +73,7 @@ export function setupSharing(getNames) {
     dialog.showModal();
   };
   $("native").onclick = async () => {
-    try { await navigator.share({title:"డిసెంబర్ 31 చందా",url}); }
+    try { await navigator.share({title:eventTitle,url}); }
     catch (e) { if (e.name !== "AbortError") await copy(url); }
   };
   $("copyLink").onclick = () => copy(url);

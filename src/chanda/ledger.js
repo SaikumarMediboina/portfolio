@@ -101,8 +101,10 @@ export function readEntries(rows) {
   });
 }
 
+export const eventTitle = "Golden City Welcomes 2027";
+
 export function asText(names) {
-  return ["31 డిసెంబర్ 2026 • చందా జాబితా", "",
+  return [eventTitle, "31 డిసెంబర్ 2026", "",
     ...names.map((name, index) => (index + 1) + ". " + name + " — " + money(1)),
     "", "మొత్తం చందా — " + money(names.length)].join("\n");
 }
