@@ -1,0 +1,153 @@
+/* Keep the existing portfolio's type, colour tokens and layout primitives. */
+@import "../components/PortfolioPage.css";
+
+body { margin: 0; }
+.print-only { display: none; }
+.folio .folio-wordmark { font-size: 25px; }
+.folio nav .resume-link { color: var(--folio-accent); font-weight: bold; }
+.folio-intro {
+  max-width: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding-block: 68px 64px;
+}
+.folio-intro .folio-kicker,
+.folio-section-title .folio-kicker {
+  color: var(--folio-accent);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.folio-intro .folio-kicker::before {
+  content: "";
+  width: 28px;
+  height: 2px;
+  background: var(--folio-accent);
+}
+.folio-intro h1 { font-size: clamp(40px, 6.7vw, 84px); letter-spacing: -.053em; margin-block: 20px 22px; }
+.folio-position { font-size: 17px; }
+.folio-position strong { white-space: nowrap; }
+.folio .folio-statement { font-size: clamp(18px, 1.75vw, 22px); margin-top: 14px; max-width: 50ch; }
+.folio-actions { margin-top: 30px; }
+.folio-primary span { font-size: 18px; line-height: 1; }
+.stack { width: 100%; height: auto; }
+.folio .folio-impact { padding-block: 29px; }
+.folio-impact > div + div { border-left: 1px solid var(--folio-line); padding-left: 12%; }
+.folio-impact dd { font-size: clamp(21px, 2.3vw, 30px); }
+.folio-impact dt { font-size: 14px; }
+.folio-work, .folio-experience, .expertise { padding-top: 72px; }
+.folio-project-grid { margin-top: 28px; align-items: start; gap: 24px; }
+.folio-work-card { padding: 24px 22px 16px; }
+.folio-work-card h3 { font-size: clamp(20px, 1.7vw, 23px); }
+.folio-work-card details { margin-top: 14px; font-size: 15px; }
+.folio-work-card details p { margin-top: 12px; }
+.folio-work-card .stack-list { font-size: 13px; color: var(--folio-muted); }
+summary {
+  color: var(--folio-accent);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  width: fit-content;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font-size: 19px; font-weight: 400; }
+details[open] summary::after { content: "−"; }
+summary:hover { text-decoration: underline; text-underline-offset: 4px; }
+.positions { margin-top: 28px; }
+.positions article {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.65fr);
+  gap: 6%;
+  padding-block: 30px;
+  border-top: 1px solid var(--folio-line);
+}
+.positions article:last-child { border-bottom: 1px solid var(--folio-line); }
+.positions h3 { font-size: 21px; letter-spacing: -.025em; line-height: 1.35; }
+.positions h4 { font-size: 17px; }
+.positions p { color: var(--folio-muted); font-size: 15px; margin-top: 6px; }
+.role { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 16px; }
+.role .folio-date { font-size: 13px; margin: 0; }
+.folio-credibility { margin: 2px 0 52px; }
+.folio-credibility p { margin-top: 8px; }
+.folio-credibility p span { font-size: 14px; }
+.folio-credibility p, .folio-disciplines p { font-size: 15px; }
+.folio-disciplines { padding-block: 28px 42px; }
+.folio-disciplines p { margin-top: 5px; }
+@media (min-width: 761px) and (max-width: 980px) {
+  .folio .folio-container { width: calc(100% - 64px); }
+  .folio-intro { gap: 0; }
+  .folio-project-grid { gap: 14px; }
+  .folio-work-card { padding-inline: 16px; }
+  .folio-impact > div + div { padding-left: 8%; }
+}
+@media (max-width: 760px) {
+  .folio .folio-wordmark { font-size: 21px; }
+  .folio-header { align-items: center; padding-block: 12px; }
+  .folio-header nav { gap: 0 16px; }
+  .folio-intro { display: block; padding-block: 48px 40px; }
+  .stack { display: none; }
+  .folio-intro h1 { font-size: clamp(38px, 12.2vw, 68px); }
+  .folio-position { font-size: 15px; }
+  .folio .folio-statement { font-size: 18px; }
+  .folio-actions { gap: 10px; }
+  .folio .folio-primary, .folio .folio-secondary { padding: 12px 16px; gap: 12px; }
+  .folio .folio-impact { padding-block: 20px; gap: 10px; }
+  .folio .folio-impact > div + div { padding: 0; border: 0; }
+  .folio .folio-impact dd { font-size: clamp(17px, 4.7vw, 22px); }
+  .folio-impact dt { font-size: 13px; }
+  .folio-work, .folio-experience, .expertise { padding-top: 46px; }
+  .folio-project-grid { gap: 16px; }
+  .folio-work-card { padding: 20px 17px 12px; }
+  .positions article { grid-template-columns: 1fr; gap: 12px; padding-block: 24px; }
+  .positions p { margin-top: 4px; }
+  .positions .folio-date { margin: 0; }
+  .folio-credibility { margin-bottom: 32px; }
+  .folio-disciplines { gap: 20px; }
+}
+@media (max-width: 410px) {
+  .folio-header { gap: 10px; }
+  .folio-header nav { gap: 0 12px; }
+  .folio .folio-primary, .folio .folio-secondary { padding-inline: 12px; font-size: 13px; gap: 8px; }
+  .folio .folio-impact > div { gap: 8px; }
+}
+@media (max-width: 360px) {
+  .folio-header nav .resume-link { display: none; }
+  .folio-impact dt { font-size: 12px; max-width: 112px; line-height: 1.4; }
+  .folio .folio-primary, .folio .folio-secondary { padding-inline: 9px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .folio-actions a { transition: border-color .18s, color .18s, background-color .18s; }
+}
+
+@page { size: A4; margin: 14mm 16mm; }
+@media print {
+  .folio { min-height: 0; background: white; print-color-adjust: exact; font-size: 10pt; line-height: 1.4; }
+  .folio .folio-container { width: 100%; }
+  .folio-header, .folio-skip, .stack, .folio-actions, .folio-footer, .folio .folio-impact,
+  .folio .folio-kicker, .folio-work-card details { display: none; }
+  .folio-intro { display: block; padding: 0; }
+  .folio-intro h1 { font-size: 25pt; letter-spacing: -.04em; margin: 0 0 5pt; }
+  .folio-intro h1 br, .folio-intro h1 span { display: none; }
+  .folio-position { font-size: 12pt; color: var(--folio-accent); }
+  .folio-intro .print-only { display: block; font-size: 9.5pt; margin-top: 3pt; }
+  .print-only a { text-decoration: underline; text-underline-offset: 2pt; }
+  .folio .folio-statement { font-size: 10.5pt; max-width: none; margin-top: 6pt; }
+  .folio-work, .folio-experience, .expertise { padding-top: 12pt; }
+  .folio-section-title h2 { margin: 0; color: var(--folio-accent); font-size: 13pt; padding-bottom: 4pt; border-bottom: 1px solid var(--folio-line); }
+  .folio-project-grid, .positions { display: block; margin: 0; }
+  .folio-work-card, .positions article, .positions article:last-child { background: none; padding: 7pt 0 0; border: 0; }
+  .folio-work-card h3, .positions h3, .positions h4, .folio-disciplines h3, .folio-credibility h3 { margin: 0; font-size: 10.5pt; }
+  .folio-work-card .folio-work-summary, .positions p, .folio-disciplines p, .folio-credibility p, .folio-credibility p span { font-size: 9.5pt; line-height: 1.35; margin: 2pt 0 0; color: var(--folio-ink); }
+  .positions article { grid-template-columns: 29% 1fr; gap: 4%; }
+  .positions .folio-date { color: var(--folio-muted); font-size: 9pt; margin: 0; }
+  .folio-disciplines { grid-template-columns: repeat(3, 1fr); padding: 7pt 0 0; gap: 7pt 16pt; }
+  .folio-credibility { grid-template-columns: 1fr 1fr; gap: 14pt; margin: 12pt 0 0; padding-top: 8pt; }
+}

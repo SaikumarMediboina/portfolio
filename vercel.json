@@ -67,6 +67,10 @@
   ],
   "rewrites": [
     {
+      "source": "/Praveen",
+      "destination": "/Praveen.html"
+    },
+    {
       "source": "/chanda",
       "destination": "/chanda.html"
     },

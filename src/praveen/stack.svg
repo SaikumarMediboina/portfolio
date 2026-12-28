@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 448" fill="none">
+  <title>Full stack engineering</title>
+  <desc>Three connected layers represent a user interface, independent services and the data layer.</desc>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.05" fill="#a49d91" opacity=".54"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop offset=".4" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="paper"><ellipse cx="250" cy="226" rx="255" ry="228" fill="url(#fade)"/></mask>
+    <linearGradient id="ivory" x2=".65" y2="1">
+      <stop stop-color="#fffefa"/><stop offset="1" stop-color="#f1eee4"/>
+    </linearGradient>
+    <linearGradient id="rust" x2="1" y2=".5">
+      <stop stop-color="#e5784f"/><stop offset="1" stop-color="#bf462d"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="1" y2=".75">
+      <stop stop-color="#575650"/><stop offset="1" stop-color="#2f2f2a"/>
+    </linearGradient>
+    <filter id="blur" x="-.5" y="-.5" width="2" height="2">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+    <path id="lid" d="M-137-6 -12-68Q0-74 12-68L137-6Q149 0 137 6L12 68Q0 74-12 68L-137 6Q-149 0-137-6Z"/>
+    <path id="sides" d="M-143 0v22q0 3 6 6l125 62q12 6 24 0l125-62q6-3 6-6V0L0 64Z"/>
+    <path id="side" d="M0 68v25q6 0 12-3l125-62q6-3 6-6V0Z"/>
+    <g id="service" stroke="#9f341e" stroke-width="1.2" stroke-linejoin="round">
+      <path d="M-66 0v15q0 2 4 4l56 28q6 3 12 0l56-28q4-2 4-4V0L0 30Z" fill="#aa3823"/>
+      <path d="M0 32v16.5q3 0 6-1.5l56-28q4-2 4-4V0Z" fill="#89321f"/>
+      <path d="M-62-4 -6-32q6-3 12 0L62-4Q70 0 62 4L6 32q-6 3-12 0L-62 4q-8-4 0-8Z" fill="url(#rust)"/>
+      <path d="M-60 3  -6 30q6 3 12 0L60 3" stroke="#ff9c70" stroke-linecap="round"/>
+      <path d="M-9 37v4m-6-7v4m-6-7v4" stroke="#ffd3ae" stroke-width="2"/>
+    </g>
+    <g id="pin">
+      <circle r="6" fill="#fafaf6" stroke="#b5422d" stroke-width="1.5"/>
+      <circle r="2.6" fill="#b5422d"/>
+    </g>
+    <g id="socket">
+      <path d="m0 0 35 17v9L0 9Z" fill="#252521" stroke="#141410"/>
+      <path d="M5 6 26 16" stroke="#78766e" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <path d="M0 0H500V448H0Z" fill="url(#dots)" mask="url(#paper)"/>
+  <g stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round">
+    <g stroke="#b6b3a7">
+      <path d="M42 252 113 287M332 303 427 350M119 113 82 94V61M363 127 427 95V59M311 115 411 165 460 140"/>
+      <path d="M102 314 61 335M359 307 466 254V229" stroke-dasharray="3 5"/>
+    </g>
+    <g stroke="#b5422d">
+      <path d="m153 220-66-33-44 22M365 223l74-37M220 339l-77 38v24"/>
+      <path d="M316 338 385 372V400" stroke-dasharray="4 5"/>
+    </g>
+    <use xlink:href="#pin" x="43" y="209"/>
+    <use xlink:href="#pin" x="439" y="186"/>
+    <use xlink:href="#pin" x="143" y="401"/>
+    <g fill="#fafaf6" stroke="#99968b">
+      <circle cx="42" cy="252" r="3.5"/><circle cx="427" cy="350" r="3.5"/>
+      <circle cx="82" cy="61" r="3.5"/><circle cx="427" cy="59" r="3.5"/>
+      <circle cx="460" cy="140" r="3.5"/><circle cx="385" cy="400" r="3.5"/>
+    </g>
+    <g transform="translate(250 304)">
+      <use xlink:href="#lid" y="40" fill="#352412" filter="url(#blur)" opacity=".17"/>
+      <use xlink:href="#sides" fill="#373732" stroke="#242421"/>
+      <use xlink:href="#side" fill="#21211e"/>
+      <use xlink:href="#lid" fill="url(#ink)" stroke="#242421"/>
+      <use xlink:href="#lid" transform="scale(.86)" stroke="#848279" stroke-dasharray="3 4"/>
+      <use xlink:href="#socket" x="-127" y="18"/>
+      <use xlink:href="#socket" x="-82" y="40"/>
+      <path d="m-29 70v4m6-1v4m6-1v4" stroke="#e79266" stroke-width="2.5"/>
+      <path d="m33 66 85-42m-85 47 85-42" stroke="#65635d" stroke-width="1.8"/>
+    </g>
+    <g stroke="#a8998a" stroke-dasharray="3 5">
+      <path d="M125 145V302M375 145V302M250 185V359M187 159V327M313 159V327"/>
+    </g>
+    <g transform="translate(250 212)">
+      <use xlink:href="#service" y="-37"/>
+      <use xlink:href="#service" x="-74"/>
+      <use xlink:href="#service" x="74"/>
+      <use xlink:href="#service" y="37"/>
+      <path d="m-102-1 25 13m150 0 25-13M-16 39l16 8 16-8" stroke="#ffd1ac" stroke-width="2"/>
+    </g>
+    <g transform="translate(250 119)">
+      <use xlink:href="#sides" fill="#e6e2d6" stroke="#615f56" stroke-width="1.6"/>
+      <use xlink:href="#side" fill="#cbc7b8" stroke="#615f56"/>
+      <use xlink:href="#lid" fill="url(#ivory)" stroke="#47463e" stroke-width="1.7"/>
+      <path d="m-107-17 136 68" stroke="#b8b5a8"/>
+      <g transform="matrix(1 .5 -1 .5 12 -6)">
+        <rect x="-62" y="-38" width="8" height="8" rx="4" fill="#b5422d"/>
+        <circle cx="-58" cy="-22" r="4" fill="#c9a46b"/>
+        <circle cx="-58" cy="-6" r="4" fill="#838875"/>
+        <path d="m-15-17-17 17 17 17m38-34 17 17-17 17" stroke="#282823" stroke-width="6.5"/>
+        <path d="M11-25-3 25" stroke="#b5422d" stroke-width="6"/>
+      </g>
+      <path d="m-116 29 54 27" stroke="#a8a497" stroke-width="3"/>
+      <path d="M95 35v5m6-8v5m6-8v5m6-8v5m6-8v5" stroke="#666359" stroke-width="2.2"/>
+    </g>
+  </g>
+</svg>
