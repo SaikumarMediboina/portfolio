@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { editingEnabled } from "../src/chanda/ledger.js";
 import { parseServiceAccount, getGoogleAccessToken } from "./send-update.js";
 
@@ -127,35 +126,10 @@ async function commit(db, names, version) {
   return { names, version: body.updateTime, updatedAt: body.updateTime };
 }
 
-// Single release-bound append. The approval covers the full request, including
-// a private nonce and a specific Firestore version. All normal editing stays off.
-async function appendApproved(req, res) {
-  if (process.env.VERCEL_ENV !== "production" || req.headers.host !== "saikumarmediboina.com" ||
-      Date.now() >= Date.parse("2026-12-28T07:17:13Z")) fail(403, "closed");
-  if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] || "")) fail(415, "json_only");
-  const { action, version, name, nonce } = req.body;
-  if (Object.keys(req.body).length !== 4 || typeof nonce !== "string" ||
-      !/^[a-f0-9]{64}$/.test(nonce)) fail(403, "not_approved");
-  const digest = createHash("sha256").update(JSON.stringify({ action, version, name, nonce })).digest();
-  if (!timingSafeEqual(digest, Buffer.from("e8bd59444bbcc1bcc0c3a3e8e3c1406bb3b64ff1853fd0034459a0840ed1d0a6", "hex"))) fail(403, "not_approved");
-  const db = await database();
-  const state = await load(db);
-  if (state.version !== version || version === "new" || state.names.includes(cleanName(name))) {
-    fail(409, "changed");
-  }
-  const next = change(state.names, { action: "add", name });
-  await commit(db, next, version);
-  return res.status(201).json({ count: next.length });
-}
-
-
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   try {
-    if (req.method === "POST" && req.body?.action === "append-approved") {
-      return await appendApproved(req, res);
-    }
     if (!editingEnabled && req.method !== "GET") {
       res.setHeader("Allow", "GET");
       fail(405, "read_only");
