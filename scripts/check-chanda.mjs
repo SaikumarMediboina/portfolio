@@ -56,6 +56,10 @@ test("English queries return the original Telugu text and serial numbers", () =>
   assert.deepEqual(rows("k laxmi"), [3]);
   assert.deepEqual(rows("Lakshmi"), [3]);
   assert.deepEqual(rows("m chandrudu"), [4]);
+  const twoInitials = ["ఎ. బి. దీపం", "ఎ. సి. దీపం"];
+  for (const spelling of ["A B Deepam", "A.B. Deepam", "abdeepam"]) {
+    assert.deepEqual(matches(twoInitials, spelling), [{ name: twoInitials[0], index: 0 }]);
+  }
   for (const spelling of ["stor", "store", "Store Peru", "StorePeru"]) {
     assert.equal(matches(["స్టోర్ పేరు"], spelling).length, 1);
   }

@@ -50,8 +50,10 @@ function romanize(word) {
 // or the stricter comparison used when checking for duplicate entries.
 function searchKeys(text) {
   const words = text.normalize().toLowerCase().replace(/[\u200c\u200d]/gu, "").split(/[.\s-]+/u).filter(Boolean);
-  const latin = words.map((word, i) =>
-    i === 0 && words.length > 1 && Object.hasOwn(initials, word) ? initials[word] : romanize(word));
+  // Only treat consecutive words before the given name as initials.
+  let prefix = 0;
+  while (prefix < words.length - 1 && Object.hasOwn(initials, words[prefix])) prefix++;
+  const latin = words.map((word, i) => i < prefix ? initials[word] : romanize(word));
   const folded = latin.map(word => word
     .replace(/aa/g, "a").replace(/ee|ii/g, "i").replace(/oo|uu/g, "u")
     .replace(/w/g, "v").replace(/x/g, "ks").replace(/ph/g, "f")
