@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { editingEnabled } from "../src/chanda/ledger.js";
 import { parseServiceAccount, getGoogleAccessToken } from "./send-update.js";
 
@@ -127,36 +126,10 @@ async function commit(db, names, version) {
   return { names, version: body.updateTime, updatedAt: body.updateTime };
 }
 
-// Single release-bound append. The approval covers the full request, including
-// a private nonce and a specific Firestore version. All normal editing stays off.
-async function appendApproved(req, res) {
-  if (process.env.VERCEL_ENV !== "production" || req.headers.host !== "saikumarmediboina.com" ||
-      Date.now() >= Date.parse("2026-12-28T12:01:38Z")) fail(403, "closed");
-  if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] || "")) fail(415, "json_only");
-  const { action, version, name, nonce } = req.body;
-  if (Object.keys(req.body).length !== 4 || typeof nonce !== "string" ||
-      !/^[a-f0-9]{64}$/.test(nonce)) fail(403, "not_approved");
-  const digest = createHash("sha256").update(JSON.stringify({ action, version, name, nonce })).digest();
-  if (!timingSafeEqual(digest, Buffer.from("e72412161ac71559c5c1e43aae680be5d1734608480cf7ca32edf5038ca50754", "hex"))) fail(403, "not_approved");
-  const db = await database();
-  const state = await load(db);
-  if (state.version !== version || version === "new" || state.names.length !== 29 ||
-      state.names.filter(entry => entry === cleanName(name)).length !== 1) {
-    fail(409, "changed");
-  }
-  const next = change(state.names, { action: "add", name });
-  await commit(db, next, version);
-  return res.status(201).json({ count: next.length });
-}
-
-
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   try {
-    if (req.method === "POST" && req.body?.action === "append-approved") {
-      return await appendApproved(req, res);
-    }
     if (!editingEnabled && req.method !== "GET") {
       res.setHeader("Allow", "GET");
       fail(405, "read_only");
