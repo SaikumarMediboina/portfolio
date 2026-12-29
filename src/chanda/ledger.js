@@ -58,6 +58,7 @@ function searchKeys(text) {
     .replace(/aa/g, "a").replace(/ee|ii/g, "i").replace(/oo|uu/g, "u")
     .replace(/w/g, "v").replace(/x/g, "ks").replace(/ph/g, "f")
     .replace(/([kstdbg])h/g, "$1").replace(/hm/g, "m")
+    .replace(/gum$/, "gam")
     .replace(/ore(?=$|[bcdfghjklmnpqrstvwxyz])/g, "or")
     .replace(/a(?:yya|ia|iya)h?$/, "aia")
     .replace(/ayi/g, "ai").replace(/ao/g, "avu").replace(/([a-z])y$/g, "$1i"));
