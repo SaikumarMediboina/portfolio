@@ -1,7 +1,8 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { editingEnabled } from "../src/chanda/ledger.js";
 import { parseServiceAccount, getGoogleAccessToken } from "./send-update.js";
 
-// One document per event, distinct from all membership and expense records.
+// Event contributions and costs are separate from the personal expense tracker.
 // The service account is used only on this server. No public Firestore rules.
 const eventId = "december-31-2026";
 const maxHomes = 1000;
@@ -81,15 +82,32 @@ function cleanName(value) {
   return name;
 }
 
+function readEvent(body) {
+  const { names, expenses } = body?.fields ?? {};
+  if (!body?.updateTime || !names?.arrayValue || (expenses && !expenses.arrayValue)) fail(503, "database");
+  const rows = (expenses?.arrayValue.values ?? []).map(entry => {
+    const fields = entry.mapValue?.fields;
+    const label = fields?.label?.stringValue;
+    const amount = Number(fields?.amount?.integerValue);
+    if (typeof label !== "string" || !label.trim() || !Number.isSafeInteger(amount) || amount <= 0) {
+      fail(503, "database");
+    }
+    return { label, amount };
+  });
+  return {
+    names: (names.arrayValue.values ?? []).map(entry => cleanName(entry.stringValue)),
+    expenses: rows, version: body.updateTime, updatedAt: body.updateTime,
+  };
+}
+
 async function load(db) {
   const {status, body} = await requestJSON(db.url, {headers: db.headers});
   if (status === 404 && body?.error?.status === "NOT_FOUND") {
-    return { names: [], version: "new", updatedAt: null };
+    return { names: [], expenses: [], version: "new", updatedAt: null };
   }
   if (status === 401) cache = null;
-  if (status !== 200 || !body?.updateTime || !body?.fields?.names?.arrayValue) fail(503, "database");
-  const fields = body.fields.names.arrayValue.values ?? [];
-  return {names: fields.map(entry => cleanName(entry.stringValue)), version: body.updateTime, updatedAt: body.updateTime};
+  if (status !== 200) fail(503, "database");
+  return readEvent(body);
 }
 
 function change(names, command) {
@@ -114,7 +132,8 @@ function change(names, command) {
 async function commit(db, names, version) {
   const condition = version === "new" ? "currentDocument.exists=false" :
     "currentDocument.updateTime=" + encodeURIComponent(version);
-  const { status, body } = await requestJSON(db.url + "?" + condition, {
+  // A contribution update must leave the event's expenses intact.
+  const { status, body } = await requestJSON(db.url + "?" + condition + "&updateMask.fieldPaths=names", {
     method: "PATCH", headers: db.headers,
     body: JSON.stringify({ fields: {
       names: { arrayValue: { values: names.map(stringValue => ({stringValue})) } }
@@ -122,14 +141,43 @@ async function commit(db, names, version) {
   });
   if (status === 409 || status === 412 ||
       ["ALREADY_EXISTS","ABORTED","FAILED_PRECONDITION"].includes(body?.error?.status)) fail(409, "changed");
-  if (status !== 200 || !body?.updateTime) fail(503, "database");
-  return { names, version: body.updateTime, updatedAt: body.updateTime };
+  if (status !== 200) fail(503, "database");
+  return readEvent(body);
+}
+
+// This release can initialize only the exact approved set of expenses once.
+// The public API otherwise remains read-only, even for the owner.
+async function initializeExpenses(req, res) {
+  if (process.env.VERCEL_ENV !== "production" || req.headers.host !== "saikumarmediboina.com" ||
+      Date.now() >= Date.parse("2026-12-31T07:56:02.765Z")) fail(403, "closed");
+  if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] || "")) fail(415, "json_only");
+  const { action, version, expenses, nonce } = req.body;
+  if (Object.keys(req.body).length !== 4 || typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(nonce) ||
+      !Array.isArray(expenses) || expenses.length !== 4) fail(403, "not_approved");
+  const digest = createHash("sha256").update(JSON.stringify({ action, version, expenses, nonce })).digest();
+  if (!timingSafeEqual(digest, Buffer.from("5b0b93493d0441e127373030c5623cf133c5ada6ffec9c6a77cb78734383a6dc", "hex"))) fail(403, "not_approved");
+  const db = await database();
+  const state = await load(db);
+  if (version === "new" || state.version !== version || state.expenses.length) fail(409, "changed");
+  const values = expenses.map(({label, amount}) => ({mapValue:{fields:{
+    label:{stringValue:label}, amount:{integerValue:String(amount)},
+  }}}));
+  const {status, body} = await requestJSON(db.url + "?updateMask.fieldPaths=expenses&currentDocument.updateTime=" +
+    encodeURIComponent(version), {
+      method: "PATCH", headers: db.headers,
+      body: JSON.stringify({fields:{expenses:{arrayValue:{values}}}}),
+    });
+  if (status !== 200 || !body?.updateTime) fail(409, "changed");
+  return res.status(201).json({count:readEvent(body).expenses.length});
 }
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   try {
+    if (req.method === "POST" && req.body?.action === "initialize-expenses") {
+      return await initializeExpenses(req, res);
+    }
     if (!editingEnabled && req.method !== "GET") {
       res.setHeader("Allow", "GET");
       fail(405, "read_only");
