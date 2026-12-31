@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#fafaf6">
   <title lang="en">Golden City Welcomes 2027</title>
   <meta property="og:title" content="Golden City Welcomes 2027">
-  <meta property="og:description" content="31 డిసెంబర్ 2026 · చందా ఇచ్చినవారి పేర్లు, మొత్తం వసూళ్లు">
+  <meta property="og:description" content="31 డిసెంబర్ 2026 · చందా ఇచ్చినవారు, ఖర్చులు, మిగులు">
   <link rel="stylesheet" href="/src/chanda/style.css">
 </head>
 <body>
@@ -31,6 +31,8 @@
     </div>
     <section class="summary" aria-label="మొత్తం వివరాలు">
       <div><p>మొత్తం చందా</p><strong id="total">—</strong></div>
+      <div><p>ఖర్చులు</p><strong id="spent">—</strong></div>
+      <div><p>మిగులు</p><strong id="balance">—</strong></div>
       <svg class="spark" viewBox="0 0 200 140" aria-hidden="true">
         <defs>
           <g id="bloom" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -64,9 +66,12 @@
     </section>
     <div id="error" class="error" role="alert" hidden><span id="reason"></span><button id="retry">మళ్లీ ప్రయత్నించు</button></div>
     <div class="tools">
-      <h2>చందా ఇచ్చినవారు</h2>
+      <nav class="views" aria-label="జాబితాలు">
+        <a id="peopleLink" href="#contributions" aria-controls="list" aria-current="page">చందా ఇచ్చినవారు <span id="peopleCount"></span></a>
+        <a id="costsLink" href="#expenses" aria-controls="costs">ఖర్చులు <span id="costCount"></span></a>
+      </nav>
       <div class="group">
-        <label class="search">
+        <label class="search" id="searchBox">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
           <input type="search" id="filter" aria-label="తెలుగు లేదా ఇంగ్లీష్‌లో పేరు లేదా క్రమ సంఖ్య" placeholder="పేరు / Name / నం." autocapitalize="off" spellcheck="false">
         </label>
@@ -86,6 +91,18 @@
         </button>
       </div>
     </nav>
+    <section id="costs" hidden aria-label="ఖర్చుల వివరాలు">
+      <h2>ఖర్చులు</h2>
+      <p class="empty" id="costMessage" role="status">ఖర్చుల వివరాలు తెరుచుకుంటున్నాయి…</p>
+      <table hidden id="costTable" aria-label="ఖర్చులు">
+        <thead><tr><th scope="col">క్ర.సం.</th><th scope="col">ఖర్చు వివరాలు</th><th scope="col">మొత్తం</th></tr></thead>
+        <tbody id="costRows"></tbody>
+        <tfoot>
+          <tr><th scope="row" colspan="2">మొత్తం ఖర్చులు</th><td id="costTotal"></td></tr>
+          <tr><th scope="row" colspan="2">మిగులు</th><td id="costBalance"></td></tr>
+        </tfoot>
+      </table>
+    </section>
     <footer class="bar sub">
       <span id="feedback" role="status"></span>
       <div class="group"><button id="refresh">రిఫ్రెష్</button><a id="adminLink" hidden></a></div>

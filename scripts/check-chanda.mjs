@@ -3,7 +3,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { generateKeyPairSync } from "node:crypto";
 import handler from "../api/chanda.js";
-import { editingEnabled, readBackup, money, matches, pageOf } from "../src/chanda/ledger.js";
+import { editingEnabled, readBackup, money, matches, pageOf, totals, asText, rupees } from "../src/chanda/ledger.js";
+
+test("expenses are rupee amounts, independent of the filtered list and page", () => {
+  const names = Array(47).fill("ఉదాహరణ");
+  const expenses = [2000,1230,210,2000].map((amount, i) => ({label:"వ్యయం " + (i+1),amount}));
+  assert.deepEqual(totals(names,expenses),{collected:23500,spent:5440,balance:18060});
+  assert.deepEqual(totals([...names,"నమూనా"],expenses),{collected:24000,spent:5440,balance:18560});
+  assert.equal(rupees(totals([],expenses).balance),"−₹5,440");
+  assert.equal(totals(names,[]).balance,23500);
+  const copy = asText(names,expenses);
+  assert.ok(copy.includes("4. వ్యయం 4 — ₹2,000"));
+  assert.ok(copy.endsWith("మొత్తం ఖర్చులు — ₹5,440\nమిగులు — ₹18,060"));
+});
 
 const owner = "owner@example.invalid";
 const project = "local-only-test";
@@ -95,6 +107,7 @@ test(editingEnabled ? "Google owner writes, concurrent edits and one-time import
     assert.equal(options.headers.Authorization,"Bearer test");
     if(options.method==="PATCH"){
       const params=new URL(url).searchParams;
+      assert.deepEqual(params.getAll("updateMask.fieldPaths"),["names"]);
       if(!stored)assert.equal(params.get("currentDocument.exists"),"false");
       else assert.equal(params.get("currentDocument.updateTime"),stored.updateTime);
       if(conflict)return result(400,{error:{status:"FAILED_PRECONDITION"}});
@@ -105,7 +118,7 @@ test(editingEnabled ? "Google owner writes, concurrent edits and one-time import
   });
   if (!editingEnabled) {
     process.env.CHANDA_ADMIN_EMAIL = owner;
-    for (const action of ["check", "add", "edit", "remove", "import"]) {
+    for (const action of ["check", "add", "edit", "remove", "import", "expenses"]) {
       for (const token of [undefined, mockHeader()]) {
         const result = await call("POST", {action, version:"new"}, token);
         assert.equal(result.status, 405);
@@ -117,6 +130,13 @@ test(editingEnabled ? "Google owner writes, concurrent edits and one-time import
     assert.deepEqual((await call("GET")).names, []);
     stored = { updateTime:"v1", fields:{names:{arrayValue:{values:[{stringValue:"ఏ. పరీక్ష"}]}}} };
     assert.deepEqual((await call("GET")).names, ["ఏ. పరీక్ష"]);
+    assert.deepEqual((await call("GET")).expenses, []);
+    const row = {label:{stringValue:"నమూనా"},amount:{integerValue:"125"},internal:{stringValue:"private"}};
+    stored.fields.expenses = {arrayValue:{values:[{mapValue:{fields:row}}]}};
+    assert.deepEqual((await call("GET")).expenses, [{label:"నమూనా",amount:125}]);
+    row.amount.integerValue = "invalid";
+    assert.equal((await call("GET")).status,503);
+    assert.equal(patchCount,0);
     return;
   }
   const add={action:"add",name:"ఏ. పరీక్ష",version:"new"};

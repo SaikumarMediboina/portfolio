@@ -1,7 +1,14 @@
 // This release is read-only. Both the API and the page enforce the same setting.
 export const editingEnabled = false;
 export const amount = 500;
-export const money = count => "₹" + (count * amount).toLocaleString("en-IN");
+export const rupees = value => (value < 0 ? "−₹" : "₹") + Math.abs(value).toLocaleString("en-IN");
+export const money = count => rupees(count * amount);
+
+export function totals(names, expenses) {
+  const collected = names.length * amount;
+  const spent = expenses.reduce((sum, row) => sum + row.amount, 0);
+  return { collected, spent, balance: collected - spent };
+}
 export const normalize = value => value.normalize().toLowerCase().replace(/[.\s]/gu, "");
 
 // Build search keys locally. The original Telugu spelling stays on the page.
@@ -106,8 +113,15 @@ export function readEntries(rows) {
 
 export const eventTitle = "Golden City Welcomes 2027";
 
-export function asText(names) {
-  return [eventTitle, "31 డిసెంబర్ 2026", "",
+export function asText(names, expenses = []) {
+  const { collected, spent, balance } = totals(names, expenses);
+  const lines = [eventTitle, "31 డిసెంబర్ 2026", "",
     ...names.map((name, index) => (index + 1) + ". " + name + " — " + money(1)),
-    "", "మొత్తం చందా — " + money(names.length)].join("\n");
+    "", "మొత్తం చందా — " + rupees(collected)];
+  if (expenses.length) {
+    lines.push("", "ఖర్చులు",
+      ...expenses.map(({label, amount}, index) => (index + 1) + ". " + label + " — " + rupees(amount)),
+      "", "మొత్తం ఖర్చులు — " + rupees(spent), "మిగులు — " + rupees(balance));
+  }
+  return lines.join("\n");
 }

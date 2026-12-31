@@ -31,11 +31,29 @@ h1 span{white-space:nowrap}
 h1 b{font-weight:inherit;color:var(--orange)}
 h2{font-size:22px;line-height:1.55}
 .sub{font-size:15px;color:var(--muted)}
-.summary{display:grid;background:var(--ink);color:var(--paper);grid-template-columns:minmax(0,1fr) min(32%,200px);align-items:center;padding:18px 32px;position:relative;border-radius:5px;overflow:hidden}
+.summary{display:grid;background:var(--ink);color:var(--paper);grid-template-columns:repeat(3,minmax(0,1fr)) min(18%,180px);align-items:center;padding:18px 32px;border-radius:5px}
+.summary div+div{border-left:1px solid #ffffff33;padding-left:clamp(16px,3vw,44px)}
+.summary #balance{color:#b9e8cd}
 .summary p{color:#fac2a4;font-size:17px}
 .summary strong{display:block;margin-top:6px;font-size:clamp(30px,4vw,46px);line-height:1.2;letter-spacing:-.03em}
 .spark{width:100%;height:106px}
-.tools{margin:28px 0 16px}
+.tools{margin:24px 0 16px;flex-wrap:wrap}
+.views{display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--line)}
+.views a{display:flex;align-items:center;gap:8px;min-height:46px;text-decoration:none;color:var(--muted);font-size:19px;font-weight:bold;border-bottom:3px solid transparent}
+.views a[aria-current]{color:var(--orange);border-color:currentColor}
+.views span{font:600 14px/1.6 Arial;background:#ecece4;min-width:24px;text-align:center;border-radius:12px;padding:0 6px}
+.views span:empty{display:none}
+.views a[aria-current] span{background:#f4e4d9}
+#costs h2{display:none}
+#costTable{width:100%;border-collapse:collapse;border-top:2px solid var(--ink);font-size:19px}
+#costTable th,#costTable td{padding:13px 16px;text-align:left;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#costTable tr>:last-child{text-align:right;white-space:nowrap;font-weight:700}
+#costTable thead th,#costTable tbody td:first-child{font-size:15px;color:var(--muted)}
+#costTable :is(thead,tbody) tr>:first-child{width:64px;text-align:center;white-space:nowrap}
+#costTable tbody tr:nth-child(even){background:#f2f2ec}
+#costTable tfoot{background:#f4e4d9;color:#8c301f}
+#costTable tfoot tr:last-child{background:#e0efe6;color:#18563a}
+#costs.large table{font-size:23px}
 .tools .group{flex-wrap:nowrap}
 .search{background:#fff;width:280px;justify-content:flex-start;color:var(--muted);padding-inline:12px}
 .search input{min-width:0;width:100%;outline:none;border:0;background:transparent;color:var(--ink);padding:0}
@@ -87,15 +105,27 @@ dialog input,textarea{display:block;width:100%;background:white;border:1px solid
 #preview li{padding:6px 0;overflow-wrap:anywhere}
 @media(max-width:900px){
  #list{grid-template-columns:1fr}
+ .summary{grid-template-columns:repeat(3,minmax(0,1fr));padding:20px 24px}
+ .spark{display:none}
 }
 @media(max-width:640px){
  .wrap{width:calc(100% - 32px)}
  header .bar{min-height:60px}.brand{font-size:23px}
  .intro{padding:22px 0 16px;display:block}
  h1{font-size:clamp(28px,9.4vw,38px)}
- .summary{padding:14px 18px;grid-template-columns:minmax(0,1fr) 32%}
- .summary p{font-size:16px}.summary strong{font-size:clamp(31px,8vw,40px);margin-top:3px}.spark{height:72px}
- .tools{display:block;margin:20px 0 12px}.tools h2{font-size:19px;margin-bottom:10px}
+ .summary{padding:16px 0;text-align:center}
+ .summary div+div{padding:0}
+ .summary p{font-size:clamp(14px,4vw,17px)}.summary strong{font-size:clamp(19px,5.6vw,30px);margin-top:6px}
+ .tools{margin:16px 0 12px;gap:12px 6px}
+ .views{justify-content:space-between;gap:10px;flex:1}
+ .views a{font-size:clamp(15px,4.4vw,18px);gap:4px}
+ .views span{min-width:20px;font-size:12px;padding:0 4px}
+ .tools .group:has(.search:not([hidden])){width:100%}
+ #costTable{font-size:18px}
+ #costTable th,#costTable td{padding:12px 6px}
+ #costTable thead th,#costTable tbody td:first-child{font-size:13px}
+ #costTable :is(thead,tbody) tr>:first-child{width:40px}
+ #costs.large table{font-size:21px}
  .search{flex:1;min-width:0}.item{grid-template-columns:34px minmax(0,1fr) auto;gap:7px;font-size:18px;padding:10px 8px 10px 0}
  .item b{font-size:17px}.head,.head>span:first-child{font-size:13px}.head{min-height:40px}
  .large .item:not(.head),.large .item b{font-size:22px}.sum{font-size:18px}
@@ -105,7 +135,14 @@ dialog input,textarea{display:block;width:100%;background:white;border:1px solid
  @page{margin:12mm;size:A4}
  body{background:white}.wrap{width:100%}
  header,.tools,footer.bar,.manage,.error,dialog,.spark,#pages{display:none!important}
- .summary{grid-template-columns:1fr;padding:12px 24px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .intro{padding:0 0 10px}h1{font-size:30px}
+ .summary{grid-template-columns:repeat(3,1fr);padding:8px 20px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .summary p{font-size:13px}.summary strong{font-size:21px;margin-top:0}
  #list{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:18px;gap:16px}
- .item,.item b,.item>span:first-child,.sum{font-size:12px!important;min-height:31px;break-inside:avoid;padding:4px;gap:4px;grid-template-columns:34px minmax(0,1fr) auto}
+ .item,.item b,.item>span:first-child,.sum{font-size:12px!important;line-height:1.45}
+ .item,.sum{min-height:23px;break-inside:avoid;padding:2px;gap:4px;grid-template-columns:34px minmax(0,1fr) auto}
+ #costs{break-inside:avoid;margin-top:12px}
+ #costs h2{display:block;font-size:15px}
+ #costTable,#costTable thead th,#costTable tbody td:first-child{font-size:12px}
+ #costTable th,#costTable td{padding:3px 6px}
 }

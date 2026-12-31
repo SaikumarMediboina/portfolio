@@ -1,4 +1,4 @@
-import { editingEnabled, money, matches, pageOf, normalize, readBackup, readEntries } from "./ledger.js";
+import { editingEnabled, money, rupees, totals, matches, pageOf, normalize, readBackup, readEntries } from "./ledger.js";
 import { setupSharing } from "./share.js";
 
 const $ = id => document.getElementById(id);
@@ -62,7 +62,7 @@ async function api(command, user) {
     const res = await fetch("/api/chanda", { ...request, signal: control.signal });
     const value = await res.json();
     if (!res.ok) throw Error(value.error || "unavailable");
-    if (!Array.isArray(value.names) || !value.version) throw Error("unavailable");
+    if (!Array.isArray(value.names) || !Array.isArray(value.expenses) || !value.version) throw Error("unavailable");
     return value;
   } finally {
     clearTimeout(timer);
@@ -112,10 +112,45 @@ function goToPage(page) {
   }
 }
 
+function showView(print = false) {
+  const costs = location.hash === "#expenses";
+  $("list").hidden = !print && costs;
+  $("pages").hidden = print || costs || pageCount <= 1;
+  $("costs").hidden = !print && !costs;
+  $("searchBox").hidden = costs;
+  $("peopleLink").removeAttribute("aria-current");
+  $("costsLink").removeAttribute("aria-current");
+  $(costs ? "costsLink" : "peopleLink").setAttribute("aria-current", "page");
+}
+
+function drawAccounts() {
+  const {names, expenses} = state;
+  const {collected, spent, balance} = totals(names, expenses);
+  $("total").textContent = rupees(collected);
+  $("spent").textContent = $("costTotal").textContent = rupees(spent);
+  $("balance").textContent = $("costBalance").textContent = rupees(balance);
+  $("peopleCount").textContent = names.length;
+  $("costCount").textContent = expenses.length;
+  $("costTable").hidden = !expenses.length;
+  $("costMessage").hidden = !!expenses.length;
+  $("costMessage").textContent = "ఇంకా ఖర్చులు నమోదు కాలేదు.";
+  $("costRows").replaceChildren(...expenses.map(({label, amount}, index) => {
+    const row = el("tr");
+    row.append(el("td", index + 1), el("td", label), el("td", rupees(amount)));
+    return row;
+  }));
+}
+
 function draw(print = false) {
+  showView(print);
   const list = $("list");
   const ready = !!state;
   const names = state?.names ?? [];
+  $("costs").classList.toggle("large", !print && big);
+  if (!print && list.hidden) {
+    $("feedback").textContent = "";
+    return;
+  }
   const search = !print && filter.value.trim();
   const results = matches(names, search || "");
   const slice = pageOf(results, currentPage);
@@ -123,7 +158,6 @@ function draw(print = false) {
   const visible = print ? results : slice.rows;
   const columns = (print || (wide.matches && !big)) && visible.length > 1 ? 2 : 1;
   const half = Math.ceil(visible.length / columns);
-  $("total").textContent = ready ? money(names.length) : "—";
   $("actions").hidden = !owner || !ready;
   $("import").hidden = !!names.length;
   $("hint").textContent = names.length ? "సవరించడానికి పేరుపై నొక్కండి." : "ఇప్పటి జాబితాను లోడ్ చేయడానికి పేర్లు ఉన్న HTML కాపీని ఎంచుకోండి.";
@@ -161,10 +195,14 @@ function accept(value) {
   const changed = state?.version !== value.version;
   state = value;
   $("error").hidden = true;
-  if (changed) draw();
+  if (changed) {
+    drawAccounts();
+    draw();
+  }
 }
 function report(error) {
   $("error").hidden = false;
+  if (!state) $("costMessage").textContent = "ఖర్చుల వివరాలు అందుబాటులో లేవు.";
   $("reason").textContent = explain(error) + (state ? " చివరిగా అందిన జాబితా కనిపిస్తోంది." : "");
 }
 
@@ -378,5 +416,7 @@ window.addEventListener("beforeprint", () => draw(true));
 window.addEventListener("afterprint", () => draw());
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 setInterval(() => { if (!document.hidden) refresh(); }, 30000);
-setupSharing(() => state?.names ?? []);
+window.addEventListener("hashchange", () => { if (state) draw(); else showView(); });
+showView();
+setupSharing(() => state);
 if (adminPage) initAdmin(); else refresh();
