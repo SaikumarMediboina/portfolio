@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { editingEnabled } from "../src/chanda/ledger.js";
 import { parseServiceAccount, getGoogleAccessToken } from "./send-update.js";
 
@@ -145,45 +144,10 @@ async function commit(db, names, version) {
   return readEvent(body);
 }
 
-// This release can rename one expense on the approved ledger version.
-// The public API otherwise remains read-only, even for the owner.
-async function renameExpense(req, res) {
-  if (process.env.VERCEL_ENV !== "production" || req.headers.host !== "saikumarmediboina.com" ||
-      Date.now() >= Date.parse("2027-01-01T03:59:02.132Z")) fail(403, "closed");
-  if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] || "")) fail(415, "json_only");
-  const { action, version, original, label, nonce } = req.body;
-  if (Object.keys(req.body).length !== 5 || typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(nonce) ||
-      typeof label !== "string" || !label.trim()) fail(403, "not_approved");
-  const digest = createHash("sha256").update(JSON.stringify({ action, version, original, label, nonce })).digest();
-  if (!timingSafeEqual(digest, Buffer.from("e35f1529662cb51f7e1eeac9bd061e466285ae6967581ed86ef5e0333cbd6072", "hex"))) fail(403, "not_approved");
-  const db = await database();
-  const state = await load(db);
-  if (version === "new" || state.version !== version || state.expenses.length !== 14 ||
-      state.expenses[10].label !== original.label || state.expenses[10].amount !== original.amount) {
-    fail(409, "changed");
-  }
-  // The approved request supplies a label only. Keep all amounts from the ledger.
-  state.expenses[10].label = label;
-  const values = state.expenses.map(({label, amount}) => ({mapValue:{fields:{
-    label:{stringValue:label}, amount:{integerValue:String(amount)},
-  }}}));
-  const {status, body} = await requestJSON(db.url + "?updateMask.fieldPaths=expenses&currentDocument.updateTime=" +
-    encodeURIComponent(version), {
-      method: "PATCH", headers: db.headers,
-      body: JSON.stringify({fields:{expenses:{arrayValue:{values}}}}),
-    });
-  if (status !== 200 || !body?.updateTime) fail(409, "changed");
-  return res.status(201).json({count:readEvent(body).expenses.length});
-}
-
-
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   try {
-    if (req.method === "POST" && req.body?.action === "rename-expense") {
-      return await renameExpense(req, res);
-    }
     if (!editingEnabled && req.method !== "GET") {
       res.setHeader("Allow", "GET");
       fail(405, "read_only");
