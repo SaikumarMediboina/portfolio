@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { editingEnabled } from "../src/chanda/ledger.js";
 import { parseServiceAccount, getGoogleAccessToken } from "./send-update.js";
 
@@ -144,10 +145,41 @@ async function commit(db, names, version) {
   return readEvent(body);
 }
 
+// This release can append three approved expenses to a specific ledger version.
+// The public API otherwise remains read-only, even for the owner.
+async function appendExpense(req, res) {
+  if (process.env.VERCEL_ENV !== "production" || req.headers.host !== "saikumarmediboina.com" ||
+      Date.now() >= Date.parse("2027-01-01T12:24:32.896Z")) fail(403, "closed");
+  if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] || "")) fail(415, "json_only");
+  const { action, version, expenses, nonce } = req.body;
+  if (Object.keys(req.body).length !== 4 || typeof nonce !== "string" || !/^[a-f0-9]{64}$/.test(nonce) ||
+      !Array.isArray(expenses) || expenses.length !== 3) fail(403, "not_approved");
+  const digest = createHash("sha256").update(JSON.stringify({ action, version, expenses, nonce })).digest();
+  if (!timingSafeEqual(digest, Buffer.from("5cb58fd8d654cfff8f3ece01333b9b4d0d76a329eb979c4d04de945d17d8bdc3", "hex"))) fail(403, "not_approved");
+  const db = await database();
+  const state = await load(db);
+  if (version === "new" || state.version !== version || state.expenses.length !== 15 ||
+      expenses.some(entry => state.expenses.some(row => row.label === entry.label))) fail(409, "changed");
+  const values = [...state.expenses, ...expenses].map(({label, amount}) => ({mapValue:{fields:{
+    label:{stringValue:label}, amount:{integerValue:String(amount)},
+  }}}));
+  const {status, body} = await requestJSON(db.url + "?updateMask.fieldPaths=expenses&currentDocument.updateTime=" +
+    encodeURIComponent(version), {
+      method: "PATCH", headers: db.headers,
+      body: JSON.stringify({fields:{expenses:{arrayValue:{values}}}}),
+    });
+  if (status !== 200 || !body?.updateTime) fail(409, "changed");
+  return res.status(201).json({count:readEvent(body).expenses.length});
+}
+
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "private, no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
   try {
+    if (req.method === "POST" && req.body?.action === "append-expense") {
+      return await appendExpense(req, res);
+    }
     if (!editingEnabled && req.method !== "GET") {
       res.setHeader("Allow", "GET");
       fail(405, "read_only");
